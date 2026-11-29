@@ -16,7 +16,7 @@ const env = { ...process.env, FORCE_COLOR: '1' };
 
 const children = [
   spawn(process.execPath, [tsxCli, path.join('server', 'src', 'index.ts')], { cwd: root, env, stdio: 'inherit' }),
-  spawn(process.execPath, [viteBin, '--config', path.join('web', 'vite.config.ts'), '--clearScreen', 'false', '--logLevel', 'warn'], { cwd: root, env, stdio: 'inherit' }),
+  spawn(process.execPath, [viteBin, '--config', path.join('web', 'vite.config.ts'), '--clearScreen', 'false', '--logLevel', 'warn', '--bypass-lock'], { cwd: root, env, stdio: 'inherit' }),
 ];
 
 console.log(`\n  TalkDrivenDevelopment  →  http://127.0.0.1:${uiPort}\n`);

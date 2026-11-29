@@ -1,140 +1,102 @@
 # TalkDrivenDevelopment
 
-## 1. What this is
+**Describe software in plain words. Get a working prototype. Check every claim the builder makes. Every claim you confirm becomes a test that keeps guarding it.**
 
-You describe software in plain words, and a builder (Claude Code, running on your own login) turns it into a small web prototype you can click on. After every build it lists what it claims to have built, and it will not build anything further until you have checked every one of those claims. Each claim you confirm becomes an automated test that guards that behaviour from then on, even when the code is later restructured.
+TalkDrivenDevelopment is a local web app that sits between you and an AI builder ([Claude Code](https://claude.com/claude-code), run headless on your own login). You say what you want, the builder writes a small full-stack prototype and shows it to you, and then it has to prove itself: it lists what it claims to have built, and it gets no further instructions until you have checked each claim.
 
-## 2. Requirements
+[Homepage](https://carlemil.github.io/TalkDrivenDevelopment/) · [User guide](docs/USER-GUIDE.md) · [Host notes](docs/HOST-NOTES.md)
 
-- Windows 11 with PowerShell.
-- Node.js 22 or newer and git on the PATH.
-- Claude Code installed and signed in. Check it with:
+![The TalkDrivenDevelopment UI: conversation on the left, the live prototype in the middle, claims, tests and decisions on the right](docs/assets/screenshot.png)
 
-```powershell
-claude --version
+## Why
+
+AI builders are fast, and they are confident. "Done, it now saves your todos" is easy to write and easy to believe. TalkDrivenDevelopment makes that claim something you check, not something you take on trust, and keeps checking it after every later change:
+
+- **Claims, not summaries.** After each build the builder must list concrete, observable behaviours ("Pressing Add with an empty box shows *Please enter a todo title.*"), each with a few steps you can follow to check it.
+- **A verification gate.** Mark each claim *Works*, *Fails* (with a comment) or *Skip*. Until every claim has a verdict, new requests are queued and not built.
+- **Confirmed claims become tests.** Every claim you confirm gets a Playwright test, written against what is on screen (roles, labels, text), not against the code. Tests run after every build.
+- **Refactor-tolerant by design.** Tests find elements the way a person would, so restructuring the code leaves them green. When a mere rename breaks one, the builder may only fix *how the test finds the element*, never what it asserts, and you review that change.
+- **The backend stays visible.** The prototype has a real API and storage. An API log shows every request and response, and a **Restart API** button lets you check that data really persists.
+- **Nothing is forgotten.** Every message, answer, verdict and decision goes into an append-only log and a readable `DECISIONS.md`. The builder is reminded of all of it on every build. Rejected approaches stay rejected.
+
+## How a round works
+
+```
+ you say what you want
+        │
+        ▼
+ builder asks (at most 3 questions) ──► your answers become requirements
+        │
+        ▼
+ builder builds the prototype, the host type-checks it and runs every existing test
+        │
+        ▼
+ builder lists its claims ──► you check each one: Works / Fails + comment / Skip
+        │
+        ▼
+ the host has tests written for the confirmed claims, runs them, commits
+        │
+        └──► next request
 ```
 
-The first build checks that headless Claude Code works with your login; `npm run spike` (below) checks it up front.
+If a later build breaks a confirmed behaviour, the test catches it. If the builder meant to change it, it must say which claim the new one replaces, and the old test is removed only after you confirm the replacement.
 
-This is for personal, local use only. Everything binds to 127.0.0.1 and nothing is exposed to your network.
+## What you get per project
 
-## 3. Install and start
+Each project lives in `.projects/<name>/`, with its own git repository and one commit per step:
 
-From the folder you cloned this into:
+| Path | What it is |
+|---|---|
+| `app/web` | The prototype's frontend: Vite + React + TypeScript |
+| `app/api` | The prototype's backend: Express + TypeScript, with JSON-file storage |
+| `tests/` | Playwright tests, one per confirmed claim, plus their locators |
+| `tdd/log.jsonl` | The complete, append-only record of the conversation and every decision |
+| `tdd/DECISIONS.md` | A readable summary: requirements, assumptions, rejections, confirmed behaviours |
+
+## Quick start
+
+You need Windows 11, Node.js 22+, git, and Claude Code installed and signed in.
 
 ```powershell
+git clone https://github.com/carlemil/TalkDrivenDevelopment.git
+cd TalkDrivenDevelopment
 npm install
-```
-
-Optional but recommended once: check that headless Claude Code behaves the way the host needs. It runs two small real builder runs in a temporary folder (about 20 seconds, a few cents) and prints a table where every row should say `ok`.
-
-```powershell
-npm run spike
-```
-
-Start the host:
-
-```powershell
 npm run dev
 ```
 
-Then open <http://127.0.0.1:4801> in your browser.
-
-To stop everything, press **Ctrl+C** in the window running `npm run dev`. The prototype servers are stopped together with the host.
-
-## 4. Your first project
-
-1. Type a short name into **New project name** (lowercase letters, digits and dashes, for example `todo`) and press **Create project**. The project gets its own folder, `.projects/<name>`, with its own git repository.
-2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The status pill at the top right says **Ready** when it is done.
-3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter).
-
-A good first message says what the software should do, not how: *"A todo list where I can add items and they survive a restart."*
-
-What happens next:
-
-- The **Builder log** (bottom left) shows what the builder is doing: files it reads and writes, compile checks, test runs.
-- The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
-- The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.
-- The builder's summary appears in **Conversation**, and its claims appear under **Claims**.
-
-## 5. When it asks you questions
-
-Sometimes the builder needs a decision before it can build, usually about the data (*"Should todos have a done state?"*). It asks at most three questions at a time, in a box under the conversation. Pick an option or type your own answer, then press **Send answers**.
-
-Your answers are recorded as requirements. You will find them under **Decisions**, and the builder is reminded of them on every later build. When a question is not worth your time, the builder decides itself and records the choice as an *assumption* instead (see section 8).
-
-## 6. Verifying claims (the gate)
-
-After each build the **Claims** panel lists what the builder says it built, one observable behaviour per claim, each with a few steps to check it. For each claim, try it and press one of:
-
-- **Mark works** — it does what the claim says.
-- **Mark fails** — it does not. You must say what went wrong; this comment is the most valuable input you can give, because it goes straight into the next build as a rejection the builder must not repeat.
-- **Skip** — you cannot or do not want to check it now. Give a short reason.
-
-Some claims are about the hidden backend:
-
-- *Check in the API log* claims name a request, for example `POST /api/todos → 201`. Press **Show in API log** on the claim to filter the API log to that request, then open the entry to see the request and response bodies.
-- *Survives an API restart* claims end with a step to press **Restart API** and then **Reload prototype**. Restart API really stops and starts the backend process, so the data must come from storage, not from memory.
-
-You cannot get a new build until every claim has a verdict. You can still type: your message is queued (the status pill shows "queued") and is built as soon as the last claim is checked.
-
-## 7. Tests
-
-When every claim has a verdict, the host asks the builder to write a test for each claim you marked **Works**, runs the tests against a separate copy of the prototype (your data in the middle pane is never touched), and shows the result in the **Tests** panel. Claims that are guarded by a passing test show as *tested*.
-
-- Tests live in `.projects/<name>/tests` (`e2e/` and `api/` for the checks, `locators/` for how they find things on the page). You never need to write or edit them.
-- They find elements the way a person does (by role, label and text), so restructuring the page does not break them.
-- After every later build the whole suite runs again. If a test fails because something was merely renamed or moved, the builder proposes a fix to how the test finds the element, and a **Repair review** box appears with the change. Press **Accept repair** if the behaviour is still right. **Reject repair** marks that behaviour as broken, and the builder is told to restore it on the next build.
-- If a test fails because the behaviour itself is gone, the claim is marked *regressed* and the next build is told to restore it.
-- **Run tests** runs the whole suite on demand.
-
-## 8. Decisions and history
-
-- The **Decisions** panel lists requirements (your answers), constraints and assumptions (choices the builder made for you), and rejections (claims you marked as failing, with your comment). If an assumption is wrong, press **Revoke** next to it; the next build is told.
-- `.projects/<name>/tdd/DECISIONS.md` is a readable summary of all of this, regenerated after every event. **Open DECISIONS.md** in the Decisions panel shows it.
-- `.projects/<name>/tdd/log.jsonl` is the complete record: every message, answer, verdict, build, test run and repair, one JSON object per line, append-only.
-- Every iteration is a git commit in the project folder (`iter-3: …`, `tests: C-0001 C-0003`, `repair: C-0001 locators`), so `git log`, `git diff` and `git checkout` work as usual:
-
-```powershell
-git -C .projects\todo log --oneline
-```
-
-## 9. Changing your mind
-
-Just say what you want instead: *"Todos should be added at the top, not the bottom."* When the builder changes a behaviour you already confirmed, it has to declare that the new claim replaces the old one. The new claim's card then shows the old claim and says which test will be removed. The old test is only removed when you mark the new claim **Works**. If you mark it **Fails** or **Skip**, the old behaviour stands and its test stays.
-
-If the builder changes a confirmed behaviour without declaring it, the old test fails, and the next build is told it caused a regression.
-
-## 10. Several projects, and the prototype in its own tab
-
-Pick a project in the **Project** list at the top; each project keeps its own prototype running on its own ports (four ports per project, taken from 4900-4999). **Open in tab** opens the prototype at its own address, for example `http://127.0.0.1:4900/`, which is handy for browser dev tools or a bigger window.
-
-## 11. Troubleshooting
-
-- **Red error bar with Retry** — a builder run timed out, failed, or did not return its structured answer. Press **Retry**; a timed-out run continues its previous session.
-- **"Guard reverted changes" in the conversation** — the builder tried to edit a file it may not touch (for example a test while building, or a config file). The change was undone; nothing for you to do.
-- **Compile errors in the Builder log** — the host type-checks after each build and sends errors back to the builder up to two times. If they remain, the prototype is shown anyway and the errors go into the next build.
-- **First project is slow** — `npm install` and the one-time Playwright browser download. Later projects reuse the npm cache.
-- **Port already in use** — something else is on 4800/4801. Start on other ports:
-
-```powershell
-$env:TDD_HOST_PORT='5800'; $env:TDD_UI_PORT='5801'; npm run dev
-```
-
-- **The prototype pane is blank** — press **Reload prototype**; if the project shows an error, use the Retry button, or restart `npm run dev`.
-- **What exactly did the builder do?** Raw transcripts of every builder run are in `.projects/<name>/tdd/runs/*.ndjson`, and every allowed or denied file access is in `.projects/<name>/tdd/hook.log`.
-
-## 12. Cost and safety
-
-- Each build, test-writing and repair step is one headless Claude Code run on your own subscription. A typical build takes one to a few minutes. As a reference, a first todo-list build plus its tests, followed by a refactor plus its tests, took about 2.5 minutes and about 0.75 USD worth of usage. Each run is capped by a dollar limit (default 5 USD per run, `TDD_MAX_BUDGET_USD` or `server/src/config.ts`), and by time limits.
-- To try the whole flow without spending anything, start with the scripted fake builder. It replays a fixed todo-list story regardless of what you type:
+Open <http://127.0.0.1:4801>, create a project, and type what you want to build. To try the whole flow without using any Claude usage, start a scripted demo builder instead:
 
 ```powershell
 $env:TDD_FAKE_BUILDER='1'; npm run dev
 ```
 
-- The builder has no shell: it can only read and edit files, only inside its own project folder, and only the files its current step is allowed to change. A git check after every run undoes anything that slipped through. This is confinement, not a sandbox: the prototype's code runs as you on your machine, so only build things you would run yourself.
+The [user guide](docs/USER-GUIDE.md) explains every panel and button, how to check backend claims, what happens when a test needs repair, and troubleshooting.
 
-## 13. Coming later
+## How the builder is kept in its lane
 
-Voice input (talk instead of typing) and spoken summaries from the builder. The text box stays as the fallback.
+- The builder has **no shell**. It can only read and edit files. The host runs `npm install`, the type checks and the tests itself.
+- A **PreToolUse hook** confines every file access to the project folder, and to the files the current step is allowed to touch. When building, it may not touch tests. When writing tests, it may not touch the app. When repairing a test, it may only touch locator files.
+- After each run a **git check** undoes any change outside those rules.
+- Tests run against a **separate copy** of the prototype, so the data you are checking in the browser is never wiped.
+
+This is confinement, not a sandbox. The prototype's code runs as you on your own machine, and everything binds to `127.0.0.1`.
+
+## Cost
+
+Each build, test-writing or repair step is one headless Claude Code run on your own subscription, capped per run (default 5 USD, `TDD_MAX_BUDGET_USD`). As a reference, a first todo-list build plus its tests, followed by a refactor plus its tests, took about 2.5 minutes and about 0.75 USD of usage.
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `server/` | Host API (Fastify): project manager, orchestrator, Claude Code runner, test runner, fake builder |
+| `web/` | Host UI (Vite + React) |
+| `shared/` | Shared zod schemas and types |
+| `hooks/` | The PreToolUse guard hook |
+| `prompts/` | System prompts for the build, test-author, test-repair and summarize steps |
+| `templates/prototype/` | The template every new project starts from |
+| `scripts/` | Dev launcher, Claude Code compatibility check (`npm run spike`), end-to-end smoke test (`npm run smoke`) |
+
+## Status
+
+An early, working prototype for personal, local use. Text input only for now. Voice input and spoken summaries are planned, with the text box kept as the fallback. Developed and tested on Windows 11.

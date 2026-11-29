@@ -1,5 +1,5 @@
 // End-to-end smoke test of the host, driven through its UI against the scripted fake builder.
-// Mirrors README sections 4-9: create a project, interview, verify claims, tests, refactor, repair.
+// Mirrors docs/USER-GUIDE.md sections 4-9: create a project, interview, verify claims, tests, refactor, repair.
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';

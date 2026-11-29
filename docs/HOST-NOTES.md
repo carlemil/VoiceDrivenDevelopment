@@ -1,6 +1,6 @@
 # Host notes
 
-Notes for whoever develops the host itself. The user guide is `README.md`.
+Notes for whoever develops the host itself. The user guide is `docs/USER-GUIDE.md`; the project overview is `README.md`; the GitHub Pages homepage is `docs/index.html`.
 
 There is deliberately no `CLAUDE.md` at the repo root: Claude Code discovers `CLAUDE.md` files in parent folders, and every project in `.projects/` lives below this folder.
 
@@ -58,5 +58,5 @@ About 0.76 USD and 2.5 minutes of wall-clock for the whole loop, excluding proje
 ## Testing the host
 
 - `npm run typecheck` checks all workspaces.
-- `npm run smoke` drives the host UI with Playwright against the fake builder (`TDD_FAKE_BUILDER=1`) on its own ports (4820/4821, prototypes from 4960) and projects folder (`.tmp/smoke-projects`). It covers README sections 4-9: create, interview, verify, tests, refactor with an untouched `tests/`, rename with a locator repair. About 1.5 minutes on this machine (first run longer: npm install and Playwright browser download).
+- `npm run smoke` drives the host UI with Playwright against the fake builder (`TDD_FAKE_BUILDER=1`) on its own ports (4820/4821, prototypes from 4960) and projects folder (`.tmp/smoke-projects`). It covers USER-GUIDE sections 4-9: create, interview, verify, tests, refactor with an untouched `tests/`, rename with a locator repair. About 1.5 minutes on this machine (first run longer: npm install and Playwright browser download).
 - The fake builder's turns are in `server/fixtures/fake-builder/todo/<mode>-<n>/`; its counter is `tdd/fake-turns.json` in the project.
