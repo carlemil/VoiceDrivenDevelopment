@@ -41,6 +41,7 @@ export class Project {
   phaseSince = new Date().toISOString();
   lastActivity?: ProgressLine;
   lastError?: string;
+  failedPhase?: Phase;
   /** Log seq the running build has already taken in (utterances after it are still queued). */
   buildCutoff = 0;
   /** Resolves when npm install has finished. */
@@ -86,6 +87,7 @@ export class Project {
       phaseSince: this.phaseSince,
       lastActivity: this.lastActivity,
       lastError: this.lastError,
+      failedPhase: this.phase === 'error' ? this.failedPhase : undefined,
       queuedUtterances: this.pendingUtterances().length,
       queued: this.pendingUtterances().map(e => ({ seq: e.seq, ts: e.ts, text: e.type === 'utterance' ? e.text : '' })),
       ports: this.session.data.ports ?? this.cached.ports,
@@ -133,6 +135,7 @@ export class Project {
 
   fail(message: string) {
     this.lastError = message;
+    if (this.phase !== 'error') this.failedPhase = this.phase;
     this.phase = 'error';
     this.phaseSince = new Date().toISOString();
     this.phaseDetail = undefined;

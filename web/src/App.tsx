@@ -9,7 +9,7 @@ import { RepairReview, Tests } from './panels/Tests.tsx';
 import { Decisions } from './panels/Decisions.tsx';
 import { ApiLog } from './panels/ApiLog.tsx';
 import { BuilderLog } from './panels/BuilderLog.tsx';
-import { ActivityBar } from './panels/ActivityBar.tsx';
+import { ActivityBar, RoundSteps } from './panels/ActivityBar.tsx';
 import { HostControl } from './panels/HostControl.tsx';
 
 const PHASE_LABEL: Record<Phase, string> = {
@@ -132,6 +132,7 @@ export default function App() {
               <BuilderLog lines={host.progress} />
             </div>
             <div className="col middle">
+              <RoundSteps phase={s.phase} failedPhase={s.failedPhase} />
               <PrototypeFrame state={s} reloadToken={host.reloadToken} onReload={host.reload} />
             </div>
             <div className="col right">

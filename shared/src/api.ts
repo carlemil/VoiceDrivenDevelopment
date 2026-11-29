@@ -39,6 +39,8 @@ export interface ProjectState {
   pendingRepair?: PendingRepair;
   ports?: { web: number; api: number; testWeb: number; testApi: number };
   lastError?: string;
+  /** The phase that was running when the error happened. */
+  failedPhase?: Phase;
   transcript: TranscriptEntry[];
 }
 

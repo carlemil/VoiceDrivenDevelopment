@@ -56,7 +56,7 @@ A good first message says what the software should do, not how: *"A todo list wh
 
 What happens next:
 
-- The **activity bar** under the top bar always says what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*), and which step of the round it is in (Build → You check claims → Write tests → Run tests). When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
+- The **activity bar** under the top bar always says what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*). The step pills above the prototype show where the round is: You describe → Build → You check claims → Write tests → Run tests. Exactly one pill is lit at a time: blue and pulsing while the agent works on it, amber when it is your turn, red when that step failed. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
 - The **Builder log** (bottom left) shows what the builder is doing: files it reads and writes, compile checks, test runs.
 - The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
 - The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.

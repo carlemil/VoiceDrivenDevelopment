@@ -149,29 +149,44 @@ a { color: var(--accent); }
 .filter { background: var(--code-bg); padding: 4px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 6px; }
 
 /* ---------- activity bar: what the host is doing right now ---------- */
-.activity { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
+/* Fixed height: two single-line rows that truncate, so the page below never jumps. */
+.activity { position: relative; z-index: 5; flex: none; height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
 .activity-busy { box-shadow: inset 4px 0 0 var(--accent); }
 .activity-waiting { box-shadow: inset 4px 0 0 #e8a317; background: var(--warn-bg); }
 .activity-idle { box-shadow: inset 4px 0 0 var(--ok); background: var(--panel); }
 .activity-error { box-shadow: inset 4px 0 0 var(--bad); background: var(--bad-bg); }
-.activity-main { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.activity p { margin: 0; }
-.activity-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; }
-.activity-headline .spinner { width: 12px; height: 12px; border-color: var(--accent); border-top-color: transparent; }
-.activity-detail, .activity-elapsed { color: var(--muted); }
-.activity-elapsed { font-variant-numeric: tabular-nums; }
-.activity-now { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.activity-now time { color: var(--muted); font-size: 12px; margin-left: 4px; }
-.activity-free { font-size: 12px; color: var(--muted); }
-.activity-steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
-.activity-steps li { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-.activity-steps .step-done { color: var(--ok); border-color: var(--ok); }
-.activity-steps .step-current { color: var(--panel); background: var(--accent); border-color: var(--accent); font-weight: 600; }
-.activity-waiting .activity-steps .step-current { background: #e8a317; border-color: #e8a317; color: #1d2330; }
-.activity-queued { flex-basis: 100%; font-size: 13px; }
-.activity-queued summary { cursor: pointer; font-weight: 600; }
-.activity-queued ol { margin: 4px 0 0; padding-left: 20px; color: var(--muted); }
+.activity p { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-headline { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 22px; }
+.activity-headline strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.activity-headline .spinner { flex: none; width: 12px; height: 12px; border-color: var(--accent); border-top-color: transparent; }
+.activity-elapsed { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.activity-sub { display: flex; align-items: center; gap: 16px; font-size: 13px; line-height: 20px; min-width: 0; }
+.activity-now { flex: 1; color: var(--text); }
+.activity-now time, .activity-free { color: var(--muted); }
+.activity-queued { flex: none; position: relative; }
+.activity-queued summary { cursor: pointer; font-weight: 600; white-space: nowrap; }
+.activity-queued[open] ol { position: absolute; right: 0; top: calc(100% + 6px); width: min(480px, 80vw); max-height: 50vh; overflow: auto; margin: 0; padding: 8px 12px 8px 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .15); color: var(--text); }
 .activity-queued li { white-space: pre-wrap; }
+.activity-queued li + li { margin-top: 6px; }
+
+/* ---------- round step pills above the prototype ---------- */
+.round-steps { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 26px; list-style: none; margin: 0; padding: 4px 8px 0; font-size: 15px; }
+.round-steps li { position: relative; padding: 6px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); }
+.round-steps li:not(:last-child)::after { content: '→'; position: absolute; right: -19px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: normal; }
+.round-steps .step-current { font-weight: 600; }
+.round-steps .step-working { color: var(--panel); background: var(--accent); border-color: var(--accent); }
+.round-steps .step-yours { color: #1d2330; background: #e8a317; border-color: #e8a317; }
+.round-steps .step-failed { color: var(--panel); background: var(--bad); border-color: var(--bad); }
+/* The agent is working on this step right now: a slow glow so it reads as alive, not as an alert. */
+.round-steps .step-working { animation: step-pulse 1.6s ease-in-out infinite; }
+@keyframes step-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); transform: scale(1); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent); transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .round-steps .step-working { animation: step-fade 1.6s ease-in-out infinite; }
+  @keyframes step-fade { 50% { opacity: .65; } }
+}
 
 /* ---------- host restart ---------- */
 .host-control { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; }

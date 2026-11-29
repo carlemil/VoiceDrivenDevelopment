@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { BUSY_PHASES, type Phase, type ProgressLine, type ProjectState } from '@tdd/shared';
 
-/** The steps of one round, in order. Each phase maps onto one of them. */
+/** The steps of one round, in order. Every phase maps onto exactly one of them (error: the step that failed). */
 const STEPS = [
+  { key: 'talk', label: 'You describe', phases: ['idle'] },
   { key: 'build', label: 'Build', phases: ['building', 'interviewing', 'compiling', 'starting'] },
   { key: 'check', label: 'You check claims', phases: ['verifying'] },
   { key: 'tests', label: 'Write tests', phases: ['authoring_tests'] },
@@ -52,6 +53,24 @@ function yourTurn(s: ProjectState): string | undefined {
   }
 }
 
+/** Where the current round is: Build → You check claims → Write tests → Run tests. Shown above the prototype. */
+export function RoundSteps({ phase, failedPhase }: { phase: Phase; failedPhase?: Phase }) {
+  const shown = phase === 'error' ? failedPhase ?? 'building' : phase;
+  const found = STEPS.findIndex(st => (st.phases as readonly Phase[]).includes(shown));
+  const current = found >= 0 ? found : 0;
+  // Exactly one pill is lit: blue and pulsing while the agent works, amber when it is your turn, red on an error.
+  const look = phase === 'error' ? 'step-failed' : BUSY_PHASES.includes(phase) ? 'step-working' : 'step-yours';
+  return (
+    <ol className="round-steps" aria-label="Round steps">
+      {STEPS.map((st, i) => (
+        <li key={st.key} className={i === current ? `step-current ${look}` : undefined} aria-current={i === current ? 'step' : undefined}>
+          {st.label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function ActivityBar({ state: s, progress }: { state: ProjectState; progress: (ProgressLine & { runId: string })[] }) {
   const [now, setNow] = useState(() => Date.now());
   const busy = BUSY_PHASES.includes(s.phase);
@@ -61,46 +80,43 @@ export function ActivityBar({ state: s, progress }: { state: ProjectState; progr
     return () => clearInterval(t);
   }, [busy]);
 
-  const current = STEPS.findIndex(st => (st.phases as readonly Phase[]).includes(s.phase));
   // The websocket's newest line is fresher than the state snapshot; fall back to the snapshot after a reload.
   const latest = [...progress].reverse().find(l => l.type !== 'text' || l.text.length < 400);
   const activity = latest && (!s.phaseSince || latest.ts >= s.phaseSince) ? latest : s.lastActivity;
   const turn = yourTurn(s);
 
+  const headline = busy ? `${DOING[s.phase] ?? s.phase}${s.phaseDetail ? ` — ${s.phaseDetail}` : ''}` : turn ?? '';
+  const sub = busy
+    ? activity ? `Now: ${describe(activity, s.name)}` : 'Getting started…'
+    : 'You can type a message or try the prototype at any time.';
+
+  // Always exactly two single-line rows, so the bar keeps one height whatever it says.
+  // The queued list opens as an overlay instead of pushing the page down.
   return (
     <section className={`activity ${busy ? 'activity-busy' : 'activity-waiting'} activity-${s.phase}`} aria-label="Activity">
-      <div className="activity-main">
-        <p className="activity-headline">
-          {busy && <span className="spinner" aria-hidden="true" />}
-          <strong>{busy ? DOING[s.phase] ?? s.phase : turn}</strong>
-          {busy && s.phaseDetail && <span className="activity-detail"> — {s.phaseDetail}</span>}
-          {busy && <span className="activity-elapsed"> · {elapsed(s.phaseSince, now)}</span>}
+      <p className="activity-headline" title={headline}>
+        {busy && <span className="spinner" aria-hidden="true" />}
+        <strong>{headline}</strong>
+        {busy && <span className="activity-elapsed">{elapsed(s.phaseSince, now)}</span>}
+      </p>
+      <div className="activity-sub">
+        <p className="activity-now" aria-label="Current action" title={sub}>
+          {sub}
+          {busy && activity && <time> · {elapsed(activity.ts, now)} ago</time>}
+          {busy && <span className="activity-free"> · you can keep typing and testing meanwhile</span>}
         </p>
-        {busy && (
-          <p className="activity-now" aria-label="Current action">
-            {activity ? <>Now: {describe(activity, s.name)} <time>{elapsed(activity.ts, now)} ago</time></> : 'Getting started…'}
-          </p>
+        {s.queued.length > 0 && (
+          <details className="activity-queued">
+            <summary>
+              {s.queued.length} message{s.queued.length === 1 ? '' : 's'} queued
+              {s.phase === 'verifying' ? ' — built after every claim has a verdict' : busy ? ' — built when this step finishes' : ''}
+            </summary>
+            <ol aria-label="Queued messages">
+              {s.queued.map(q => <li key={q.seq}>{q.text}</li>)}
+            </ol>
+          </details>
         )}
-        {busy && <p className="activity-free">You can keep typing and testing the prototype meanwhile.</p>}
       </div>
-      <ol className="activity-steps" aria-label="Round steps">
-        {STEPS.map((st, i) => (
-          <li key={st.key} className={i === current ? 'step-current' : current >= 0 && i < current ? 'step-done' : ''} aria-current={i === current ? 'step' : undefined}>
-            {st.label}
-          </li>
-        ))}
-      </ol>
-      {s.queued.length > 0 && (
-        <details className="activity-queued">
-          <summary>
-            {s.queued.length} message{s.queued.length === 1 ? '' : 's'} queued
-            {s.phase === 'verifying' ? ' — built after every claim has a verdict' : busy ? ' — built when this step finishes' : ''}
-          </summary>
-          <ol aria-label="Queued messages">
-            {s.queued.map(q => <li key={q.seq}>{q.text}</li>)}
-          </ol>
-        </details>
-      )}
     </section>
   );
 }
