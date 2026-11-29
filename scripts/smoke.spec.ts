@@ -23,8 +23,9 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await page.goto('/');
 
   // 4. first project
-  await page.getByRole('textbox', { name: 'New project name' }).fill('demo');
   await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('dialog', { name: 'New project' }).getByRole('textbox', { name: 'New project name' }).fill('demo');
+  await page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: 'Create', exact: true }).click();
   await expect(phase(page)).toContainText('Ready', { timeout: 6 * 60_000 }); // npm install + browser install
   expect(fs.existsSync(path.join(projectDir, '.git'))).toBe(true);
   expect(logTypes().slice(0, 2)).toEqual(['project_created', 'servers']);
@@ -81,7 +82,7 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
 
   // refactor: tests stay green and untouched
   await say(page, 'Refactor the UI into a card component');
-  await expect(page.getByText('I split the page into two cards')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText('I split the page into two cards')).toBeVisible();
   await expect(phase(page)).toContainText('Ready');
   await expect(results.getByText('passed')).toHaveCount(2);
   expect(execFileSync('git', ['diff', testsCommit, 'HEAD', '--', 'tests/'], { cwd: projectDir, encoding: 'utf8' })).toBe('');

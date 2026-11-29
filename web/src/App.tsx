@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '@tdd/shared';
 import { post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
@@ -11,6 +11,7 @@ import { ApiLog } from './panels/ApiLog.tsx';
 import { BuilderLog } from './panels/BuilderLog.tsx';
 import { ActivityBar, RoundSteps } from './panels/ActivityBar.tsx';
 import { HostControl } from './panels/HostControl.tsx';
+import { ColumnSplitter, Pane, useColumns } from './layout/Resize.tsx';
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: 'Ready',
@@ -37,18 +38,20 @@ function useHashProject(): [string | undefined, (p: string) => void] {
   return [p, (name: string) => { location.hash = encodeURIComponent(name); }];
 }
 
+/** "Create project" opens a small dialog that asks for the name. */
 function NewProject({ onCreated }: { onCreated: (name: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const openDialog = () => { setName(''); setError(''); dialog.current?.showModal(); };
   async function create(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
       await post('/api/projects', { name: name.trim() });
+      dialog.current?.close();
       onCreated(name.trim());
-      setName('');
-      setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -56,11 +59,24 @@ function NewProject({ onCreated }: { onCreated: (name: string) => void }) {
     }
   }
   return (
-    <form className="new-project" onSubmit={create}>
-      <input aria-label="New project name" placeholder="new-project-name" value={name} onChange={e => setName(e.target.value.toLowerCase())} />
-      <button type="submit" disabled={!name.trim() || busy}>Create project</button>
-      {error && <span role="alert" className="error-text">{error}</span>}
-    </form>
+    <>
+      <button type="button" onClick={openDialog}>Create project</button>
+      <dialog ref={dialog} className="new-project-dialog" aria-labelledby="new-project-title" onClick={e => { if (e.target === dialog.current) dialog.current?.close(); }}>
+        <form onSubmit={create}>
+          <h2 id="new-project-title">New project</h2>
+          <label>
+            Name
+            <input autoFocus aria-label="New project name" placeholder="for example todo" value={name} onChange={e => setName(e.target.value.toLowerCase())} />
+          </label>
+          <p className="hint">Lowercase letters, digits and dashes. It lives in <code>.projects/{name.trim() || '<name>'}</code>.</p>
+          {error && <p role="alert" className="error-text">{error}</p>}
+          <div className="dialog-buttons">
+            <button type="button" onClick={() => dialog.current?.close()}>Cancel</button>
+            <button type="submit" className="primary" disabled={!name.trim() || busy}>{busy ? 'Creating…' : 'Create'}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }
 
@@ -69,6 +85,7 @@ export default function App() {
   const host = useHost(project);
   const [apiFilter, setApiFilter] = useState<(ApiLogFilter & { label: string }) | undefined>();
   const s = host.state;
+  const cols = useColumns();
 
   useEffect(() => setApiFilter(undefined), [project]);
 
@@ -105,7 +122,7 @@ export default function App() {
       {!project && (
         <main className="welcome">
           <h2>Start by creating a project</h2>
-          <p>Give it a short name (lowercase letters, digits, dashes). It lives in <code>.projects/&lt;name&gt;</code>.</p>
+          <p>Press <strong>Create project</strong> at the top and give it a short name. It lives in <code>.projects/&lt;name&gt;</code>.</p>
         </main>
       )}
 
@@ -120,27 +137,33 @@ export default function App() {
             </div>
           )}
           <ActivityBar state={s} progress={host.progress} />
-          <main className="columns">
+          <main className="columns" style={cols.style}>
             <div className="col left">
-              <Transcript state={s} />
-              {s.pendingQuestions.length > 0 && <Questions project={s.name} questions={s.pendingQuestions} />}
+              <Pane id="conversation" label="Conversation" grow><Transcript state={s} /></Pane>
+              {s.pendingQuestions.length > 0 && (
+                <Pane id="questions" label="Builder questions"><Questions project={s.name} questions={s.pendingQuestions} /></Pane>
+              )}
               <TextChannel
                 onSubmit={async (text, channel) => { await post(`/api/projects/${s.name}/utterance`, { text, channel }); }}
                 hint={s.phase === 'verifying' ? 'Your message will be built after every claim has a verdict.'
                   : BUSY.includes(s.phase) ? 'Your message will be built when the current step finishes.' : undefined}
               />
-              <BuilderLog lines={host.progress} />
+              <Pane id="builder-log" label="Builder log"><BuilderLog lines={host.progress} /></Pane>
             </div>
+            <ColumnSplitter index={0} {...cols} label="Resize the left and middle columns" />
             <div className="col middle">
               <RoundSteps phase={s.phase} failedPhase={s.failedPhase} />
-              <PrototypeFrame state={s} reloadToken={host.reloadToken} onReload={host.reload} />
+              <Pane id="prototype" label="Prototype" grow>
+                <PrototypeFrame state={s} reloadToken={host.reloadToken} onReload={host.reload} />
+              </Pane>
             </div>
+            <ColumnSplitter index={1} {...cols} label="Resize the middle and right columns" />
             <div className="col right">
-              <RepairReview state={s} />
-              <Claims state={s} onShowApi={showApi} />
-              <Tests state={s} />
-              <Decisions state={s} />
-              <ApiLog entries={host.apiLog} filter={apiFilter} onClearFilter={() => setApiFilter(undefined)} />
+              {s.pendingRepair && <Pane id="repair" label="Repair review"><RepairReview state={s} /></Pane>}
+              <Pane id="claims" label="Claims"><Claims state={s} onShowApi={showApi} /></Pane>
+              <Pane id="tests" label="Tests"><Tests state={s} /></Pane>
+              <Pane id="decisions" label="Decisions"><Decisions state={s} /></Pane>
+              <Pane id="api-log" label="API log"><ApiLog entries={host.apiLog} filter={apiFilter} onClearFilter={() => setApiFilter(undefined)} /></Pane>
             </div>
           </main>
         </>

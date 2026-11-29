@@ -52,7 +52,13 @@ a { color: var(--accent); }
 .app { display: flex; flex-direction: column; height: 100%; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
 .picker { display: flex; gap: 6px; align-items: center; color: var(--muted); }
-.new-project { display: flex; gap: 6px; align-items: center; }
+.new-project-dialog { border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; width: min(420px, calc(100vw - 32px)); background: var(--panel); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
+.new-project-dialog::backdrop { background: rgb(0 0 0 / .35); }
+.new-project-dialog h2 { margin: 0 0 12px; font-size: 17px; }
+.new-project-dialog label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px; }
+.new-project-dialog input { font-weight: normal; }
+.new-project-dialog .hint { margin: 6px 0 0; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .spacer { flex: 1; }
 .phase { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--code-bg); font-size: 13px; }
 .phase-verifying, .phase-interviewing, .phase-awaiting_repair_review { background: var(--warn-bg); }
@@ -70,7 +76,8 @@ a { color: var(--accent); }
 .col.middle { padding-left: 0; padding-right: 0; }
 @media (max-width: 1100px) {
   /* One column: the page scrolls, and each column keeps its full height so nothing spills onto the next one. */
-  .columns { grid-template-columns: 1fr; overflow: auto; }
+  .columns { grid-template-columns: 1fr !important; overflow: auto; }
+  .col-splitter { display: none; }
   .col { overflow: visible; min-height: auto; }
   .transcript { flex: none; max-height: 50vh; }
   .prototype iframe { min-height: 480px; }
@@ -98,8 +105,11 @@ a { color: var(--accent); }
 .questions legend { font-weight: 600; margin-bottom: 4px; }
 .option { display: flex; gap: 6px; align-items: center; }
 
-.builder-log summary { cursor: pointer; list-style: none; }
-.builder-log summary h2 { display: inline; }
+.builder-log summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.builder-log summary::-webkit-details-marker { display: none; }
+.builder-log summary h2 { display: inline; margin: 0; }
+.builder-log summary .chevron { color: var(--muted); }
+.builder-log summary:hover .chevron { color: var(--text); }
 .builder-log ol { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
 .line { white-space: pre-wrap; }
 .line time { color: var(--muted); }
@@ -129,8 +139,9 @@ a { color: var(--accent); }
 .supersedes-details summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); padding: 2px 0; }
 .supersedes-details summary::-webkit-details-marker { display: none; }
 .supersedes-details summary:hover { color: var(--text); }
-.supersedes-details .chevron { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
-.supersedes-details[open] .chevron { transform: translateY(1px) rotate(-135deg); }
+/* Chevron for a <details> summary: points down when folded, up when open. */
+.chevron { display: inline-block; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .supersedes-details code { margin-left: 4px; }
 .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--code-bg); color: var(--muted); }
 .status-tested, .status-confirmed, .test-passed { background: var(--ok-bg); color: var(--ok); }
@@ -212,3 +223,31 @@ a { color: var(--accent); }
 /* Columns never grow past their track, so nothing in one column spills over the next. */
 .col { min-width: 0; }
 .composer { min-width: 0; }
+
+/* ---------- resizable layout (web/src/layout/Resize.tsx) ---------- */
+.col-splitter { position: relative; cursor: col-resize; touch-action: none; outline: none; }
+.col-splitter::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: var(--border); transition: background .15s; }
+.col-splitter:hover::after, .col-splitter:focus-visible::after, .resizing .col-splitter:active::after { background: var(--accent); }
+.col-splitter:focus-visible::after { left: 1px; width: 4px; }
+
+.pane { display: flex; flex-direction: column; flex: none; min-height: 0; }
+.pane-grow:not(.pane-sized) { flex: 1 1 auto; }
+.pane-body { display: flex; flex-direction: column; min-height: 0; }
+.pane-grow:not(.pane-sized) > .pane-body { flex: 1 1 auto; }
+.pane-body > * { flex: 1 1 auto; min-height: 0; }
+.pane-sized > .pane-body > * { overflow: auto; }
+.pane-body > .prototype { height: auto; }
+.pane-sized .builder-log ol { max-height: none; }
+/* A folded panel takes only its heading, whatever height it was given, and cannot be resized while folded. */
+.pane:has(> .pane-body > details:not([open])) > .pane-body { height: auto !important; }
+.pane:has(> .pane-body > details:not([open])) > .pane-handle { visibility: hidden; }
+
+/* The handle sits in the gap under its panel. */
+.pane-handle { position: relative; z-index: 1; flex: none; height: 10px; margin-bottom: -10px; cursor: row-resize; touch-action: none; outline: none; }
+.pane-handle::after { content: ''; position: absolute; left: 50%; top: 3px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--border); transition: background .15s, width .15s, margin .15s; }
+.pane-handle:hover::after, .pane-handle:focus-visible::after, .resizing .pane-handle:active::after { background: var(--accent); width: 80px; margin-left: -40px; }
+.col.middle > .pane > .pane-handle { margin-bottom: 0; }
+
+/* While dragging: iframes would swallow the pointer, and text would get selected. */
+.resizing { user-select: none; }
+.resizing iframe { pointer-events: none; }

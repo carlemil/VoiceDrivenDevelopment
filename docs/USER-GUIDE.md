@@ -48,7 +48,7 @@ To stop everything, press **Ctrl+C** in the window running `npm run dev`. The pr
 
 ## 4. Your first project
 
-1. Type a short name into **New project name** (lowercase letters, digits and dashes, for example `todo`) and press **Create project**. The project gets its own folder, `.projects/<name>`, with its own git repository.
+1. Press **Create project**, type a short name into the dialog (lowercase letters, digits and dashes, for example `todo`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository.
 2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The status pill at the top right says **Ready** when it is done.
 3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter).
 
@@ -57,10 +57,11 @@ A good first message says what the software should do, not how: *"A todo list wh
 What happens next:
 
 - The **activity bar** under the top bar always says what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*). The step pills above the prototype show where the round is: You describe → Build → You check claims → Write tests → Run tests. Exactly one pill is lit at a time: blue and pulsing while the agent works on it, amber when it is your turn, red when that step failed. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
-- The **Builder log** (bottom left) shows what the builder is doing: files it reads and writes, compile checks, test runs.
+- The **Builder log** (bottom left) shows every step in detail: files the builder reads and writes, compile checks, test runs. It is folded by default; click its heading to open it, and the page remembers your choice.
 - The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
 - The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.
 - The builder's summary appears in **Conversation**, and its claims appear under **Claims**.
+- **Arrange the layout to taste.** Drag the thin bars between the three columns to change their widths, and drag the small handle under any panel to change its height (the arrow keys work too once a handle has focus). Double-click a bar or handle to go back to the automatic size. Sizes are remembered in this browser.
 
 ## 5. When it asks you questions
 
