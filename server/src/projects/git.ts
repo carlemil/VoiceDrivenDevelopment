@@ -13,7 +13,7 @@ export class Git {
 
   async init() {
     await this.run(['init', '-b', 'main']);
-    await this.run(['config', 'user.name', 'TalkDrivenDevelopment']);
+    await this.run(['config', 'user.name', 'VoiceDrivenDevelopment']);
     await this.run(['config', 'user.email', 'tdd@localhost']);
     await this.run(['config', 'core.autocrlf', 'false']);
   }

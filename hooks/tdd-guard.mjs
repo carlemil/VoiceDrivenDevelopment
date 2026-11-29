@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse guard for the TalkDrivenDevelopment builder.
+// PreToolUse guard for the VoiceDrivenDevelopment builder.
 // Zero dependencies. Reads the hook payload on stdin, decides, prints a deny
 // decision (or nothing), appends every decision to <root>/tdd/hook.log.
 //

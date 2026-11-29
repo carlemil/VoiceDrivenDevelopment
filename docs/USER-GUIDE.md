@@ -1,6 +1,6 @@
-# TalkDrivenDevelopment — user guide
+# VoiceDrivenDevelopment — user guide
 
-How to install, start and use TalkDrivenDevelopment, step by step. For an overview of the project, see the [README](../README.md).
+How to install, start and use VoiceDrivenDevelopment, step by step. For an overview of the project, see the [README](../README.md).
 
 ## 1. What this is
 

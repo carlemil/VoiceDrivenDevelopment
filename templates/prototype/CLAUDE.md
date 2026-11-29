@@ -1,6 +1,6 @@
 # Prototype conventions
 
-This folder is a prototype built through TalkDrivenDevelopment. A host program runs you, builds and type-checks the code, starts the servers and runs the tests. The user only sees the web frontend.
+This folder is a prototype built through VoiceDrivenDevelopment. A host program runs you, builds and type-checks the code, starts the servers and runs the tests. The user only sees the web frontend.
 
 The user message of every run carries the authoritative decisions and the task. Obey them over anything you infer from the code.
 

@@ -43,7 +43,7 @@ function startApi() {
 startApi();
 watch(spawn(process.execPath, [viteBin, '--config', path.join('web', 'vite.config.ts'), '--clearScreen', 'false', '--logLevel', 'warn', '--bypass-lock'], { cwd: root, env, stdio: 'inherit' }), 'host UI');
 
-console.log(`\n  TalkDrivenDevelopment  →  http://127.0.0.1:${uiPort}\n`);
+console.log(`\n  VoiceDrivenDevelopment  →  http://127.0.0.1:${uiPort}\n`);
 
 function stop(code = 0) {
   if (stopping) return;
