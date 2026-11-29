@@ -13,10 +13,12 @@ TalkDrivenDevelopment is a local web app that sits between you and an AI builder
 AI builders are fast, and they are confident. "Done, it now saves your todos" is easy to write and easy to believe. TalkDrivenDevelopment makes that claim something you check, not something you take on trust, and keeps checking it after every later change:
 
 - **Claims, not summaries.** After each build the builder must list concrete, observable behaviours ("Pressing Add with an empty box shows *Please enter a todo title.*"), each with a few steps you can follow to check it.
-- **A verification gate.** Mark each claim *Works*, *Fails* (with a comment) or *Skip*. Until every claim has a verdict, new requests are queued and not built.
+- **A verification gate.** Mark each claim *Works*, *Fails* (with a comment), *Skip*, or *Outdated by my messages* when something you said since makes it moot. Until every claim has a verdict, new requests are queued and not built.
 - **Confirmed claims become tests.** Every claim you confirm gets a Playwright test, written against what is on screen (roles, labels, text), not against the code. Tests run after every build.
 - **Refactor-tolerant by design.** Tests find elements the way a person would, so restructuring the code leaves them green. When a mere rename breaks one, the builder may only fix *how the test finds the element*, never what it asserts, and you review that change.
 - **The backend stays visible.** The prototype has a real API and storage. An API log shows every request and response, and a **Restart API** button lets you check that data really persists.
+- **You always know where it stands.** One bar at the top says what is happening right now and for how long, and step pills above the prototype show where the round is: blue and pulsing while the builder works, amber when it is your turn. Nothing blocks you: keep typing and testing while it works, and your messages queue up.
+- **Your layout.** Resize the columns and panels, drag panels to any place in any column, and fold what you do not need. The page remembers it; **Reset layout** in the cogwheel menu puts it back.
 - **Nothing is forgotten.** Every message, answer, verdict and decision goes into an append-only log and a readable `DECISIONS.md`. The builder is reminded of all of it on every build. Rejected approaches stay rejected.
 
 ## How a round works

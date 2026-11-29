@@ -129,7 +129,7 @@
       <li><b>You say what you want.</b><span>Say what the software should do, not how: “A todo list where I can add items and they survive a restart.”</span></li>
       <li><b>The builder asks, if it must.</b><span>At most three questions, only about things that matter, such as the data model. Your answers become requirements. It records smaller choices as assumptions you can revoke.</span></li>
       <li><b>It builds, and the host checks it.</b><span>A Vite + React frontend and an Express backend with real storage. The host type-checks the code, restarts the prototype and runs every existing test.</span></li>
-      <li><b>You check every claim.</b><span>Works, Fails with a comment, or Skip with a reason. Backend claims come with an API log filter and a Restart API button, so you can check persistence yourself.</span></li>
+      <li><b>You check every claim.</b><span>Works, Fails with a comment, Skip with a reason, or Outdated by my messages when something you said since makes it moot. Backend claims come with an API log filter and a Restart API button, so you can check persistence yourself.</span></li>
       <li><b>Confirmed claims become tests.</b><span>One Playwright test per claim, written from what is on screen, run against a separate copy of the prototype, then committed to git.</span></li>
     </ol>
   </div>
@@ -146,6 +146,21 @@
       <div class="card"><h3>The hidden backend, visible</h3><p>An API log shows every request and response the prototype makes. Restart API really restarts the server process, so you can see that data survives.</p></div>
       <div class="card"><h3>A record of every decision</h3><p>Every message, answer, verdict and decision goes into an append-only log and a readable <code>DECISIONS.md</code>. The builder is reminded of all of it on every build.</p></div>
       <div class="card"><h3>Kept in its lane</h3><p>The builder has no shell. A hook confines it to the files its current step may change, and after every run a git check undoes anything else.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Never in the dark, never blocked</h2>
+    <p class="sub">A build can take minutes. You can always see what is going on, and you never have to wait for it.</p>
+    <div class="grid">
+      <div class="card"><h3>One bar that says what's happening</h3><p>The top bar names the current step, how long it has run and the latest thing the builder did, such as <em>Writing tests/locators/C-0001.ts</em>. When it is your turn, it says what to do.</p></div>
+      <div class="card"><h3>Step pills</h3><p>You describe → Build → You check claims → Write tests → Run tests. Exactly one is lit: blue and pulsing while the builder works, amber when it waits for you, red if the step failed.</p></div>
+      <div class="card"><h3>Keep talking while it builds</h3><p>Type more and try the prototype at any time. Messages sent while a step runs are queued, listed in the bar, and built when the step finishes.</p></div>
+      <div class="card"><h3>Arrange it your way</h3><p>Resize columns and panels, drag panels to any place in any column, fold what you don't need. The page remembers it, and Reset layout in the settings menu puts it back.</p></div>
+      <div class="card"><h3>Changed your mind mid-check?</h3><p>Mark a claim <em>Outdated by my messages</em> when something you said since makes it moot. It gets no test, and the next build follows what you said instead.</p></div>
+      <div class="card"><h3>Picks up its own updates</h3><p>With Auto-restart on, the host restarts itself when its code changes, as soon as no step is running. The page reconnects on its own, and nothing is lost.</p></div>
     </div>
   </div>
 </section>
