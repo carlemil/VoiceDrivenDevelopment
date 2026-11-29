@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export interface Ports { web: number; api: number; testWeb: number; testApi: number }
+/** Live ports by name, and test ports under testPortKey(name) ("web", "testWeb" …). */
+export type Ports = Record<string, number>;
 
 export interface Session {
   builderSessionId?: string;

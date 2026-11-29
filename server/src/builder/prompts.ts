@@ -63,9 +63,9 @@ export function interviewAnswersPrompt(answers: { question: string; answer: stri
   ].join('\n');
 }
 
-export function compileFixPrompt(errors: string): string {
+export function compileFixPrompt(errors: string, checkName = 'the TypeScript compiler'): string {
   return [
-    'The host ran the TypeScript compiler and it reported errors. Fix them without changing behaviour,',
+    `The host ran ${checkName} and it reported errors. Fix them without changing behaviour,`,
     'then return the structured answer again (same claims, same tmpIds, with any extra changed files).',
     '',
     '```',

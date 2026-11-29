@@ -24,7 +24,6 @@ fs.mkdirSync(projectsDir, { recursive: true });
 export const config = {
   hostRoot,
   projectsDir,
-  templateDir: path.join(hostRoot, 'templates', 'prototype'),
   hookScript: path.join(hostRoot, 'hooks', 'tdd-guard.mjs'),
   promptsDir: path.join(hostRoot, 'prompts'),
   fixturesDir: path.join(hostRoot, 'server', 'fixtures', 'fake-builder'),

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Actor, EventBody, LogEvent, Phase, ProgressLine, ProjectState, ProjectSummary } from '@tdd/shared';
+import { testPortKey, type Actor, type EventBody, type LogEvent, type Phase, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest } from '@tdd/shared';
 import { config } from '../config.ts';
 import { hub } from '../ws.ts';
 import { exec } from '../util/proc.ts';
@@ -10,23 +10,15 @@ import { Git } from './git.ts';
 import { reduce } from './state.ts';
 import { renderDecisions } from './decisions.ts';
 import { ApiLogStore, parseApiLine } from '../runtime/apiLog.ts';
-import { PrototypeInstance } from '../runtime/procs.ts';
+import { StackInstance } from '../runtime/instance.ts';
 import { allocatePorts } from '../runtime/ports.ts';
 import { orchestratorFor } from '../pipeline/orchestrator.ts';
+import { DEFAULT_PRESET, loadPreset, loadStack, prepare, templateFor } from '../stack/manifest.ts';
 
 export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-function npmCli(): string {
-  const candidates = [
-    process.env.npm_execpath,
-    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ].filter((p): p is string => Boolean(p && p.endsWith('.js')));
-  const found = candidates.find(p => fs.existsSync(p));
-  if (!found) throw new Error('Cannot find npm-cli.js next to node.exe');
-  return found;
-}
-
-let chromiumInstalled = false;
+/** Install commands that run once per host process (e.g. a browser download), by their label. */
+const onceDone = new Set<string>();
 
 /** One project under .projects/<name>. Owns its log, git repo and live prototype instance. */
 export class Project {
@@ -35,7 +27,8 @@ export class Project {
   readonly session: SessionStore;
   readonly git: Git;
   readonly apiLog: ApiLogStore;
-  live?: PrototypeInstance;
+  live?: StackInstance;
+  private stackCache?: StackManifest;
   phase: Phase = 'idle';
   phaseDetail?: string;
   phaseSince = new Date().toISOString();
@@ -44,7 +37,7 @@ export class Project {
   failedPhase?: Phase;
   /** Log seq the running build has already taken in (utterances after it are still queued). */
   buildCutoff = 0;
-  /** Resolves when npm install has finished. */
+  /** Resolves when the stack's install steps have finished. */
   ready: Promise<void> = Promise.resolve();
   /** Resolves when the first start of the live prototype has finished (or failed). */
   started: Promise<void> = Promise.resolve();
@@ -155,24 +148,42 @@ export class Project {
 
   // ---------- setup ----------
 
-  async npmInstall(runId = 'setup'): Promise<void> {
-    this.progress(runId, 'info', 'npm install …');
-    const r = await exec(process.execPath, [npmCli(), 'install', '--no-audit', '--no-fund', '--loglevel=error'], {
-      cwd: this.dir,
-      timeoutMs: 10 * 60_000,
-      onLine: (line) => { if (line.trim()) this.progress(runId, 'info', line); },
-    });
-    if (r.code !== 0) throw new Error(`npm install failed (${r.code}):\n${(r.stderr || r.stdout).slice(-4000)}`);
-    if (!chromiumInstalled) {
-      this.progress(runId, 'info', 'Installing the Playwright Chromium browser (first project only) …');
-      const pw = await exec(process.execPath, [path.join(this.dir, 'node_modules', '@playwright', 'test', 'cli.js'), 'install', 'chromium'], {
-        cwd: this.dir,
-        timeoutMs: 10 * 60_000,
+  /** How to work with this project (its stack.json, or the default preset for older projects). */
+  get stack(): StackManifest {
+    this.stackCache ??= loadStack(this.dir);
+    return this.stackCache;
+  }
+
+  /** Whether the stack's install steps have run (their marker path exists). */
+  installed(): boolean {
+    const marker = this.stack.install.marker;
+    return !marker || fs.existsSync(path.join(this.dir, marker));
+  }
+
+  /** Runs the stack's install steps, then its once-per-host steps. */
+  async install(runId = 'setup'): Promise<void> {
+    const { steps, once } = this.stack.install;
+    const vars = { ports: {}, instance: 'live' as const };
+    const run = async (c: (typeof steps)[number]) => {
+      const cmd = prepare(c, this.dir, vars);
+      this.progress(runId, 'info', `${cmd.label} …`);
+      const r = await exec(cmd.file, cmd.args, {
+        cwd: cmd.cwd, env: cmd.env, windowsVerbatimArguments: cmd.verbatim,
+        timeoutMs: c.timeoutMs ?? 10 * 60_000,
+        onLine: (line) => { if (line.trim()) this.progress(runId, 'info', line); },
       });
-      if (pw.code !== 0) throw new Error(`playwright install chromium failed:\n${(pw.stderr || pw.stdout).slice(-4000)}`);
-      chromiumInstalled = true;
+      if (r.timedOut) throw new Error(`${cmd.label} timed out`);
+      if (r.code !== 0) throw new Error(`${cmd.label} failed (${r.code}):
+${(r.stderr || r.stdout).slice(-4000)}`);
+    };
+    for (const c of steps) await run(c);
+    for (const c of once) {
+      const key = JSON.stringify([c.cmd, c.args]);
+      if (onceDone.has(key)) continue;
+      await run(c);
+      onceDone.add(key);
     }
-    this.progress(runId, 'info', 'Dependencies installed.');
+    if (steps.length || once.length) this.progress(runId, 'info', 'Dependencies installed.');
   }
 
   // ---------- live prototype ----------
@@ -183,23 +194,36 @@ export class Project {
       if (p === this || !p.session.data.ports) continue;
       Object.values(p.session.data.ports).forEach(n => claimed.add(n));
     }
-    const ports = await allocatePorts(config.portBase, config.portSpan, claimed, this.session.data.ports);
+    const ports = await allocatePorts(config.portBase, config.portSpan, claimed, this.stack.ports, this.session.data.ports);
     this.session.update({ ports });
     return ports;
   }
 
+  /** The named ports of the live and the test instance. */
+  async instancePorts(): Promise<{ live: Record<string, number>; test: Record<string, number> }> {
+    const all = this.session.data.ports && this.stack.ports.every(n => this.session.data.ports![testPortKey(n)] !== undefined)
+      ? this.session.data.ports
+      : await this.ensurePorts();
+    const live: Record<string, number> = {};
+    const test: Record<string, number> = {};
+    for (const n of this.stack.ports) { live[n] = all[n]; test[n] = all[testPortKey(n)]; }
+    return { live, test };
+  }
+
   async startLive() {
     await this.ready;
-    const ports = await this.ensurePorts();
+    await this.ensurePorts();
+    const ports = await this.instancePorts();
     await this.live?.stop();
-    this.live = new PrototypeInstance({
+    this.live = new StackInstance({
       projectDir: this.dir,
       kind: 'live',
-      web: ports.web,
-      api: ports.api,
+      stack: this.stack,
+      ports: ports.live,
       startTimeoutMs: config.timeouts.serverStartMs,
       onLine: (proc, line) => {
-        const entry = proc === 'api' ? parseApiLine(line) : undefined;
+        const prefix = this.stack.processes.find(d => d.id === proc)?.apiLogPrefix;
+        const entry = prefix ? parseApiLine(line, prefix) : undefined;
         if (entry) {
           this.apiLog.add(entry);
           hub.broadcast({ kind: 'api_log', project: this.name, entry });
@@ -212,15 +236,23 @@ export class Project {
       await this.live.stop();
       throw err;
     }
-    this.append({ type: 'servers', live: { web: ports.web, api: ports.api }, test: { web: ports.testWeb, api: ports.testApi }, action: 'start' });
+    this.append({ type: 'servers', live: ports.live, test: ports.test, action: 'start' });
     hub.broadcast({ kind: 'reload', project: this.name });
   }
 
-  async restartLiveApi() {
-    if (!this.live) return this.startLive();
-    await this.live.restartApi();
-    const ports = this.session.data.ports!;
-    this.append({ type: 'servers', live: { web: ports.web, api: ports.api }, test: { web: ports.testWeb, api: ports.testApi }, action: 'restart_api' });
+  /** Restarts the process the stack marks restartable (the API in the web preset). Returns its new pid. */
+  async restartLive(): Promise<number | undefined> {
+    const live = this.live;
+    if (!live) {
+      await this.startLive();
+      const started = this.live as StackInstance | undefined;
+      return started?.pidOf(started.restartable?.id ?? '');
+    }
+    const id = live.restartable?.id;
+    await live.restart(id);
+    const ports = await this.instancePorts();
+    this.append({ type: 'servers', live: ports.live, test: ports.test, action: 'restart_api' });
+    return id ? live.pidOf(id) : undefined;
   }
 
   async stopLive() {
@@ -270,7 +302,7 @@ class ProjectRegistry {
     p = new Project(name);
     this.map.set(name, p);
     const proj = p;
-    proj.ready = fs.existsSync(path.join(proj.dir, 'node_modules')) ? Promise.resolve() : proj.npmInstall();
+    proj.ready = proj.installed() ? Promise.resolve() : proj.install();
     proj.setPhase('starting', 'Starting the prototype');
     proj.started = proj.startLive()
       .then(() => proj.setPhase('idle'))
@@ -286,7 +318,10 @@ class ProjectRegistry {
     const dir = path.join(config.projectsDir, name);
     if (fs.existsSync(dir)) throw Object.assign(new Error(`${name} already exists`), { statusCode: 409 });
 
-    fs.cpSync(config.templateDir, dir, { recursive: true });
+    const preset = loadPreset(DEFAULT_PRESET);
+    const template = templateFor(preset);
+    if (!template) throw new Error(`The ${DEFAULT_PRESET} preset has no template`);
+    fs.cpSync(template, dir, { recursive: true });
     fs.renameSync(path.join(dir, 'gitignore.txt'), path.join(dir, '.gitignore'));
     const p = new Project(name);
     this.map.set(name, p);
@@ -296,7 +331,7 @@ class ProjectRegistry {
     p.setPhase('starting', 'Installing dependencies');
     this.broadcastList();
 
-    p.ready = p.npmInstall().then(async () => { await p.git.commitAll('iter-0: install dependencies'); });
+    p.ready = p.install().then(async () => { await p.git.commitAll('iter-0: install dependencies'); });
     p.started = p.ready
       .then(() => { p.setPhase('starting', 'Starting the prototype'); return p.startLive(); })
       .then(() => p.setPhase('idle'))

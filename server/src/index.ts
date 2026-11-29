@@ -90,8 +90,8 @@ app.get<{ Params: { name: string } }>('/api/projects/:name/decisions', async (re
 app.post<{ Params: { name: string } }>('/api/projects/:name/restart-api', async (req) => {
   const p = projects.get(req.params.name);
   await p.ready;
-  await p.restartLiveApi();
-  return { ok: true, pid: p.live?.apiPid };
+  const pid = await p.restartLive();
+  return { ok: true, pid };
 });
 
 app.post<{ Params: { name: string } }>('/api/projects/:name/reload', async (req) => {

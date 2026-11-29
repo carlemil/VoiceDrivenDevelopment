@@ -1,4 +1,4 @@
-import type { Claim, LogEvent, ProjectState, Question, TranscriptEntry } from '@tdd/shared';
+import { testPortKey, type Claim, type LogEvent, type ProjectState, type Question, type TranscriptEntry } from '@tdd/shared';
 
 /**
  * Rebuilds the materialised view of a project from its event log.
@@ -119,7 +119,7 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
         }
         break;
       case 'servers':
-        s.ports = { web: e.live.web, api: e.live.api, testWeb: e.test.web, testApi: e.test.api };
+        s.ports = { ...e.live, ...Object.fromEntries(Object.entries(e.test).map(([k, v]) => [testPortKey(k), v])) };
         break;
       case 'note':
         say(e, 'host', e.text);

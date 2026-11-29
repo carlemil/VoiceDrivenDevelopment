@@ -37,7 +37,7 @@ export interface ProjectState {
   queuedUtterances: number;          // utterances received but not yet sent to the builder
   lastTestRun?: { ts: string; trigger: string; results: TestResult[]; error?: string };
   pendingRepair?: PendingRepair;
-  ports?: { web: number; api: number; testWeb: number; testApi: number };
+  ports?: Record<string, number>;
   lastError?: string;
   /** The phase that was running when the error happened. */
   failedPhase?: Phase;

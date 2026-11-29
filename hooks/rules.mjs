@@ -1,23 +1,51 @@
 // Single source of truth for which project paths each builder mode may modify.
 // Imported by hooks/tdd-guard.mjs (PreToolUse hook) and by the server's git backstop.
 // Paths are project-relative, forward slashes, compared case-insensitively.
+// The stack-specific lists come from the project's stack manifest ("paths"); these apply to every stack.
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Never written by the builder, whatever the stack. */
 export const NEVER = [
-  '.git', '.git/**', '**/node_modules/**', 'node_modules/**', 'tdd/**', 'claude.md',
-  'package.json', '**/package.json', 'package-lock.json', '**/package-lock.json',
-  '*.config.*', '**/*.config.*', 'tests/fixtures/**', '.env*', '**/.env*', '.data/**', '**/.data/**',
-  '.gitignore', '.claude/**', '.tmp/**', '**/tsconfig.json',
+  '.git', '.git/**', 'tdd/**', 'claude.md', 'stack.json',
+  '.env*', '**/.env*', '.data/**', '**/.data/**',
+  '.gitignore', '.claude/**', '.tmp/**',
 ];
 
-export const ALLOW = {
-  'build': ['app/web/src/**', 'app/api/src/**', 'contracts/testids.json'],
-  'test-author': ['tests/e2e/**', 'tests/api/**', 'tests/locators/**', 'contracts/testids.json'],
-  'test-repair': ['tests/locators/**'],
-};
-
-export const BUILD_DENY = ['app/api/src/host/**', 'app/api/src/server.ts'];
-
 export const READ_DENY = ['.env*', '**/.env*'];
+
+/**
+ * The write policy for a stack's `paths`:
+ *   build: app + contracts; test-author: tests + locators + contracts; test-repair: locators.
+ *   never: the generic list + the stack's never, harness and host-managed files.
+ */
+export function policyFrom(paths) {
+  const contracts = paths.contracts ?? [];
+  const locators = paths.locators ?? [];
+  return {
+    never: [...NEVER, ...(paths.never ?? []), ...(paths.harness ?? []), ...(paths.hostManaged ?? [])],
+    allow: {
+      'build': [...(paths.app ?? []), ...contracts],
+      'test-author': [...(paths.tests ?? []), ...locators, ...contracts],
+      'test-repair': [...locators],
+    },
+    hostManaged: [...(paths.hostManaged ?? [])],
+    appendOnly: [...contracts],
+  };
+}
+
+let defaultPolicy;
+/** The policy of the default preset, for projects without a stack.json. */
+export function defaultPolicyFor() {
+  if (!defaultPolicy) {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const m = JSON.parse(fs.readFileSync(path.join(here, '..', 'presets', 'web-react-express', 'stack.json'), 'utf8'));
+    defaultPolicy = policyFrom(m.paths);
+  }
+  return defaultPolicy;
+}
 
 /** Minimal glob: ** = any path segments, * = within one segment. */
 export function globToRegExp(glob) {
@@ -45,13 +73,13 @@ export function matchAny(rel, globs) {
 }
 
 /**
- * Decides whether `rel` (project-relative) may be modified in `mode`.
+ * Decides whether `rel` (project-relative) may be modified in `mode` under `policy`.
  * Returns { ok: true } or { ok: false, reason }.
  */
-export function mayWrite(mode, rel) {
-  const allow = ALLOW[mode];
+export function mayWrite(mode, rel, policy = defaultPolicyFor()) {
+  const allow = policy.allow[mode];
   if (!allow) return { ok: false, reason: `unknown mode ${mode}` };
-  if (matchAny(rel, NEVER) || (mode === 'build' && matchAny(rel, BUILD_DENY))) {
+  if (matchAny(rel, policy.never)) {
     return { ok: false, reason: `${rel} is host-owned and may not be modified. Allowed in ${mode} mode: ${allow.join(', ')}` };
   }
   if (!matchAny(rel, allow)) {

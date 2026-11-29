@@ -30,7 +30,7 @@ export interface TestResult {
   error?: string;
 }
 
-export interface ServerPorts { web: number; api: number }
+export type ServerPorts = Record<string, number>;
 
 export type EventBody =
   | { type: 'project_created'; name: string; template: string }

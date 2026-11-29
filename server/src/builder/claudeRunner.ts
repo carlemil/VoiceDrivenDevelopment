@@ -44,7 +44,7 @@ export class ClaudeRunner implements BuilderRunner {
       '--strict-mcp-config',
       '--permission-mode', 'acceptEdits',
       '--permission-prompts', 'none',
-      '--settings', JSON.stringify(guardSettings(req.mode, req.projectDir)),
+      '--settings', JSON.stringify(guardSettings(req.mode, req.projectDir, req.policy)),
       '--append-system-prompt-file', systemPrompt,
       '--system-prompt-snapshot', 'off',
       '--json-schema', JSON.stringify(req.schema),
