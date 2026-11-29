@@ -109,7 +109,7 @@ git -C .projects\todo log --oneline
 
 ## 9. Changing your mind
 
-Just say what you want instead: *"Todos should be added at the top, not the bottom."* When the builder changes a behaviour you already confirmed, it has to declare that the new claim replaces the old one. The new claim's card then shows the old claim and says which test will be removed. The old test is only removed when you mark the new claim **Works**. If you mark it **Fails** or **Skip**, the old behaviour stands and its test stays.
+Just say what you want instead: *"Todos should be added at the top, not the bottom."* When the builder changes a behaviour you already confirmed, it has to declare that the new claim replaces the old one. The new claim's card then says in plain words which earlier behaviour it replaces; open **Details** at the bottom of that note to see the claim ids and which test files will be removed. The old test is only removed when you mark the new claim **Works**. If you mark it **Fails** or **Skip**, the old behaviour stands and its test stays.
 
 If the builder changes a confirmed behaviour without declaring it, the old test fails, and the next build is told it caused a regression.
 

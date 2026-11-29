@@ -21,6 +21,41 @@ const EVIDENCE_LABEL: Record<Claim['evidence'], string> = {
   'persisted': 'Survives an API restart',
 };
 
+/** "This replaces …" note: a plain sentence first, the ids and test files tucked under Details. */
+function Replaces({ claim, all }: { claim: Claim; all: Record<string, Claim> }) {
+  const old = claim.supersedes.map(id => ({ id, claim: all[id] }));
+  const texts = old.map(o => o.claim?.text ?? 'something you confirmed earlier');
+  const tested = old.filter(o => o.claim?.testFiles.length);
+  return (
+    <div className="supersedes" role="note" aria-label={`Replaces earlier behaviour ${claim.id}`}>
+      {texts.length === 1 ? (
+        <p>This replaces something you confirmed earlier: <q>{texts[0]}</q></p>
+      ) : (
+        <>
+          <p>This replaces {texts.length} things you confirmed earlier:</p>
+          <ul>{texts.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        </>
+      )}
+      <p className="supersedes-outcome">
+        If it works, the new behaviour takes over{tested.length ? ' and the old check is retired' : ''}. If it fails, the old behaviour stays.
+      </p>
+      <details className="supersedes-details">
+        <summary>Details <span className="chevron" aria-hidden="true" /></summary>
+        <ul>
+          {old.map(o => (
+            <li key={o.id}>
+              <strong>{o.id}</strong>{o.claim ? ` (${STATUS_LABEL[o.claim.status]})` : ' (not found)'}
+              {o.claim?.testFiles.length
+                ? <> — removed on confirm: {o.claim.testFiles.map(f => <code key={f}>{f}</code>)}</>
+                : ' — no test to remove'}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
 function ClaimCard({ project, claim, all, onShowApi }: { project: string; claim: Claim; all: Record<string, Claim>; onShowApi: (c: Claim) => void }) {
   const [mode, setMode] = useState<'fails' | 'skipped' | undefined>();
   const [comment, setComment] = useState('');
@@ -49,19 +84,7 @@ function ClaimCard({ project, claim, all, onShowApi }: { project: string; claim:
       <ol className="steps">
         {claim.verifyHow.map((s, i) => <li key={i}>{s}</li>)}
       </ol>
-      {claim.supersedes.length > 0 && (
-        <div className="supersedes" role="note">
-          This replaces earlier behaviour:
-          <ul>
-            {claim.supersedes.map(id => (
-              <li key={id}>
-                {id}: {all[id]?.text ?? '(unknown)'}
-                {all[id]?.testFiles.length ? <> — its test <code>{all[id].testFiles.join(', ')}</code> will be removed if you confirm this.</> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {claim.supersedes.length > 0 && <Replaces claim={claim} all={all} />}
       {claim.apiLogFilter && (
         <button type="button" className="link" onClick={() => onShowApi(claim)}>Show in API log {claim.id}</button>
       )}
