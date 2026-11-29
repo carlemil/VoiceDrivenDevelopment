@@ -118,7 +118,13 @@ a { color: var(--accent); }
 .msg-builder { border-left: 3px solid var(--accent); }
 .msg-host { color: var(--muted); font-size: 12px; }
 
-.composer .row { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 6px; }
+/* The text field with the microphone and Send stacked on its right. */
+.composer { display: flex; flex-direction: column; }
+.composer .entry { flex: 1 1 auto; display: flex; gap: 8px; align-items: stretch; min-height: 0; }
+.composer .entry textarea { flex: 1 1 auto; min-width: 0; min-height: 64px; }
+.composer .actions { flex: none; display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; }
+.composer .actions .mic { width: 100%; }
+.composer .row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .composer .listening-note { margin-right: auto; font-size: 12px; color: var(--bad); }
 .composer textarea.listening { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
 .mic { display: inline-grid; place-items: center; width: 36px; height: 32px; padding: 0; }
@@ -277,6 +283,13 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .pane-grow:not(.pane-sized) { flex: 1 1 auto; min-height: 320px; }
 .pane-body { display: flex; flex-direction: column; min-height: 0; }
 .pane-grow:not(.pane-sized) > .pane-body { flex: 1 1 auto; }
+/* A column whose filling panel was given a height or moved away: the last open panel takes the free space,
+   so nothing is left empty below it. A folded last panel passes it to the one above. */
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child:not(:has(> .pane-body > details:not([open]))),
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])):not(:has(> .pane-body > details:not([open]))) { flex: 1 1 auto; }
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child > .pane-body,
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])) > .pane-body { flex: 1 1 auto; }
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child .builder-log ol { max-height: none; }
 .pane-body > * { flex: 1 1 auto; min-height: 0; }
 .pane-sized > .pane-body > * { overflow: auto; }
 .pane-body > .prototype { height: auto; }
