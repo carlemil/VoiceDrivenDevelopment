@@ -68,6 +68,7 @@ a { color: var(--accent); }
 @media (max-width: 1100px) {
   .topbar { height: auto; flex-wrap: wrap; padding: 6px 16px; }
   .topbar > .activity { flex-basis: 100%; order: 3; height: 50px; }
+  .topbar-start { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
 }
 .picker { display: flex; gap: 6px; align-items: center; color: var(--muted); }
 .new-project-dialog { border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; width: min(420px, calc(100vw - 32px)); background: var(--panel); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
@@ -118,6 +119,13 @@ a { color: var(--accent); }
 .msg-host { color: var(--muted); font-size: 12px; }
 
 .composer .row { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 6px; }
+.composer .listening-note { margin-right: auto; font-size: 12px; color: var(--bad); }
+.composer textarea.listening { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
+.mic { display: inline-grid; place-items: center; width: 36px; height: 32px; padding: 0; }
+.mic-on { color: #fff; background: var(--bad); border-color: var(--bad); animation: mic-pulse 1.4s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .mic-on { animation: none; } }
+.msg .via { margin-left: 6px; color: var(--muted); font-size: 11px; }
 .questions { background: var(--warn-bg); border-radius: 8px; padding: 10px; }
 .questions fieldset { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 4px; }
 .questions legend { font-weight: 600; margin-bottom: 4px; }

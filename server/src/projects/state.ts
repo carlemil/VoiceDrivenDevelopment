@@ -29,6 +29,7 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
     switch (e.type) {
       case 'utterance':
         say(e, 'you', e.text);
+        if (e.channel === 'voice') s.transcript[s.transcript.length - 1].via = 'voice';
         break;
       case 'question':
         openQuestions = e.questions;
