@@ -26,6 +26,7 @@ import type { StackCommand } from '@tdd/shared';
 const runner: BuilderRunner = config.fakeBuilder ? new FakeRunner() : new ClaudeRunner();
 
 const TOOLS: Record<Mode, string> = {
+  'setup': 'Read,Edit,Write,Glob,Grep',
   'build': 'Read,Edit,Write,Glob,Grep',
   'test-author': 'Read,Edit,Write,Glob,Grep',
   'test-repair': 'Read,Edit,Glob,Grep',

@@ -11,6 +11,7 @@ const STEPS = [
 ] as const satisfies readonly { key: string; label: string; phases: readonly Phase[] }[];
 
 const DOING: Partial<Record<Phase, string>> = {
+  setting_up: 'Choosing the stack and writing the skeleton',
   building: 'Building the prototype',
   compiling: 'Type-checking the build',
   starting: 'Starting the prototype',

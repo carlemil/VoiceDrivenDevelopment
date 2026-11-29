@@ -19,6 +19,8 @@ export interface RunRequest {
   claimIds?: string[];
   /** Write policy from the project's stack, handed to the guard hook. */
   policy?: WritePolicy;
+  /** System prompt to append (default: prompts/<mode>.system.md). */
+  systemPromptFile?: string;
   onProgress: (type: 'text' | 'tool' | 'hook' | 'info' | 'error', text: string) => void;
 }
 

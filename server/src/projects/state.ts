@@ -121,6 +121,31 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
       case 'servers':
         s.ports = { ...e.live, ...Object.fromEntries(Object.entries(e.test).map(([k, v]) => [testPortKey(k), v])) };
         break;
+      case 'project_created':
+        if (e.template === 'auto') s.needsStack = true;
+        break;
+      case 'stack_proposed':
+        s.stackProposal = { runId: e.runId, hash: e.hash, summary: e.summary, manifest: e.manifest, missing: e.missing };
+        say(e, 'builder', `${e.summary}
+Proposed stack: ${e.manifest.name}. Review it and approve it before anything runs.`);
+        break;
+      case 'stack_approved':
+        if (s.stackProposal?.hash === e.hash) {
+          say(e, 'you', `Approved the stack: ${s.stackProposal.manifest.name}.`);
+          s.stackName = s.stackProposal.manifest.name;
+          s.stackProposal = undefined;
+          s.needsStack = false;
+        }
+        break;
+      case 'stack_rejected':
+        if (s.stackProposal?.hash === e.hash) {
+          say(e, 'you', `Rejected the stack ${s.stackProposal.manifest.name}: ${e.comment}`);
+          s.stackProposal = undefined;
+        }
+        break;
+      case 'tool_install':
+        say(e, 'host', e.ok ? `Installed ${e.cmd}.` : `Could not install ${e.cmd}: ${e.detail}`);
+        break;
       case 'note':
         say(e, 'host', e.text);
         break;

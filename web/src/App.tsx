@@ -21,6 +21,8 @@ const DEFAULT_LAYOUT: PanelLayout = {
 };
 
 const PHASE_LABEL: Record<Phase, string> = {
+  setting_up: 'Choosing the stack',
+  awaiting_stack_approval: 'Waiting for your stack approval',
   idle: 'Ready',
   building: 'Building',
   interviewing: 'Waiting for your answers',
@@ -132,7 +134,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="topbar-start">
-          <h1>TalkDrivenDevelopment</h1>
+          <h1>VoiceDrivenDevelopment</h1>
           <label className="picker">
             Project
             <select aria-label="Project" value={project ?? ''} onChange={e => setProject(e.target.value)}>

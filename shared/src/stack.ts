@@ -149,6 +149,17 @@ export const StackManifestSchema = z.object({
   }).default({ importAllow: [], importDeny: [], forbidden: [], required: [] }),
   /** Extra verify step the host appends to claims of an evidence kind. */
   verifySteps: z.record(z.string(), z.string()).default({}),
+  /** Build output and caches (gitignore patterns); the host adds them to .gitignore and the git check skips them. */
+  ignore: z.array(z.string()).default([]),
+  /**
+   * Conventions for the builder, added to its instructions for this project: how the code is laid out (build),
+   * how tests reach the program through its public surface (tests), and how locators are repaired (repair).
+   */
+  notes: z.object({
+    build: z.string().optional(),
+    tests: z.string().optional(),
+    repair: z.string().optional(),
+  }).default({}),
 });
 export type StackManifest = z.infer<typeof StackManifestSchema>;
 export type StackManifestInput = z.input<typeof StackManifestSchema>;

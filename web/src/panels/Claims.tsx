@@ -19,6 +19,7 @@ const EVIDENCE_LABEL: Record<Claim['evidence'], string> = {
   'ui': 'Check in the prototype',
   'api-log': 'Check in the API log',
   'persisted': 'Survives an API restart',
+  'output': 'Check the output',
 };
 
 /** "This replaces …" note: a plain sentence first, the ids and test files tucked under Details. */

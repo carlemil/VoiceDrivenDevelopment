@@ -33,7 +33,7 @@ export class ClaudeRunner implements BuilderRunner {
     const raw = fs.createWriteStream(path.join(runsDir, `${req.runId}.ndjson`), { flags: 'a' });
     raw.write(JSON.stringify({ host: 'prompt', mode: req.mode, prompt: req.prompt }) + '\n');
 
-    const systemPrompt = path.join(config.promptsDir, `${req.mode}.system.md`);
+    const systemPrompt = req.systemPromptFile ?? path.join(config.promptsDir, `${req.mode}.system.md`);
     const args = [
       '-p',
       '--output-format', 'stream-json',

@@ -30,6 +30,7 @@ export class FakeRunner implements BuilderRunner {
         ? { mode: 'built', summary: 'Nothing changed (the fake builder has no more scripted turns).', claims: [], changedFiles: [] }
         : req.mode === 'test-author' ? { tests: [], testidsAdded: [] }
         : req.mode === 'summarize' ? { summary: '' }
+        : req.mode === 'setup' ? { summary: 'The fake builder has no scripted setup turn.', manifest: { name: 'none', test: { files: [], command: { cmd: 'node', args: ['${files}'] }, report: { format: 'tap' } }, paths: { app: [], tests: [] } }, changedFiles: [] }
         : { claimId: req.claimIds?.[0] ?? 'C-0001', locatorFile: '', changed: false, explanation: 'no scripted turn',
             cannotRepair: { reason: 'other', detail: 'fake builder has no scripted repair turn' } };
       return { runId: req.runId, status: 'ok', sessionId, costUsd: 0, durationMs: Date.now() - started, structured };

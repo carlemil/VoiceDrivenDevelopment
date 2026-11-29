@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const ClaimIdSchema = z.string().regex(/^C-\d{4,}$/, 'claim ids look like C-0001');
 export type ClaimId = z.infer<typeof ClaimIdSchema>;
 
-export const EvidenceSchema = z.enum(['ui', 'api-log', 'persisted']);
+export const EvidenceSchema = z.enum(['ui', 'api-log', 'persisted', 'output']);
 export type Evidence = z.infer<typeof EvidenceSchema>;
 
 export const ClaimStatusSchema = z.enum([

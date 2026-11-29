@@ -36,6 +36,14 @@ export function policyFrom(paths) {
   };
 }
 
+/**
+ * Setup mode, before a stack exists: the builder writes the skeleton and the test harness anywhere in the
+ * project except the generic never-list. It returns the manifest as its answer; the host writes stack.json.
+ */
+export function setupPolicy() {
+  return { never: [...NEVER], allow: { setup: ['**'] }, hostManaged: [], appendOnly: [] };
+}
+
 let defaultPolicy;
 /** The policy of the default preset, for projects without a stack.json. */
 export function defaultPolicyFor() {

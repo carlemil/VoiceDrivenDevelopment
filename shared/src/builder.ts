@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { ApiLogFilterSchema, ClaimIdSchema, EvidenceSchema } from './claims.ts';
+import { StackManifestSchema } from './stack.ts';
 
-export const ModeSchema = z.enum(['build', 'test-author', 'test-repair', 'summarize']);
+export const ModeSchema = z.enum(['setup', 'build', 'test-author', 'test-repair', 'summarize']);
 export type Mode = z.infer<typeof ModeSchema>;
 
 export const QuestionSchema = z.object({
@@ -68,6 +69,16 @@ export const TestRepairOutputSchema = z.object({
   }).optional(),
 });
 export type TestRepairOutput = z.infer<typeof TestRepairOutputSchema>;
+
+/** Setup round of a project whose stack the builder chooses: the skeleton and harness are written, the manifest returned. */
+export const SetupOutputSchema = z.object({
+  /** 2-4 sentences for the user: which stack, and why it fits what they asked for. */
+  summary: z.string(),
+  /** How the host works with the project. It is written to stack.json only after the user approves it. */
+  manifest: StackManifestSchema,
+  changedFiles: z.array(z.string()),
+});
+export type SetupOutput = z.infer<typeof SetupOutputSchema>;
 
 export const SummarizeOutputSchema = z.object({ summary: z.string() });
 export type SummarizeOutput = z.infer<typeof SummarizeOutputSchema>;

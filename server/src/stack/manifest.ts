@@ -97,6 +97,11 @@ function npmCli(): string {
 
 const pathCache = new Map<string, string | null>();
 
+/** Forget earlier PATH lookups (after a tool was installed). */
+export function forgetPathLookups() {
+  pathCache.clear();
+}
+
 /** Looks a program up on PATH (where.exe on Windows). Nothing is run. */
 export function findOnPath(cmd: string): string | null {
   if (pathCache.has(cmd)) return pathCache.get(cmd)!;

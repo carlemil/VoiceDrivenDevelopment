@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import {
-  BuildOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
+  BuildOutputSchema, SetupOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
   type ApiLogEntry, type Claim, type Mode,
 } from '@tdd/shared';
 
 /** JSON schemas for --json-schema, generated from the zod schemas so the two can never drift. */
 const zodByMode = {
+  'setup': SetupOutputSchema,
   'build': BuildOutputSchema,
   'test-author': TestAuthorOutputSchema,
   'test-repair': TestRepairOutputSchema,
@@ -13,7 +14,8 @@ const zodByMode = {
 } as const;
 
 export function schemaFor(mode: Mode): object {
-  const s = z.toJSONSchema(zodByMode[mode], { target: 'draft-7' }) as Record<string, unknown>;
+  // The setup answer is a manifest: fields with defaults may be left out, so describe its input shape.
+  const s = z.toJSONSchema(zodByMode[mode], { target: 'draft-7', ...(mode === 'setup' ? { io: 'input' as const } : {}) }) as Record<string, unknown>;
   delete s.$schema;
   return s;
 }
