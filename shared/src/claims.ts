@@ -11,6 +11,7 @@ export const ClaimStatusSchema = z.enum([
   'confirmed',                // user said Works, test not yet written
   'failed',                   // user said Fails
   'skipped',                  // user skipped with a reason
+  'deprecated',               // user said newer information in the chat makes this claim obsolete
   'tested',                   // confirmed and guarded by a passing test
   'test_failed_at_authoring', // a freshly written test did not pass
   'superseded',               // replaced by a newer confirmed claim
@@ -25,8 +26,11 @@ export const ApiLogFilterSchema = z.object({
 });
 export type ApiLogFilter = z.infer<typeof ApiLogFilterSchema>;
 
+export const VerdictKindSchema = z.enum(['works', 'fails', 'skipped', 'deprecated']);
+export type VerdictKind = z.infer<typeof VerdictKindSchema>;
+
 export const VerdictSchema = z.object({
-  verdict: z.enum(['works', 'fails', 'skipped']),
+  verdict: VerdictKindSchema,
   comment: z.string().optional(),
   ts: z.string(),
 });

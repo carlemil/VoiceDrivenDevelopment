@@ -7,6 +7,7 @@ import { config } from './config.ts';
 import { hub } from './ws.ts';
 import { projects } from './projects/manager.ts';
 import { registerPipelineRoutes } from './pipeline/routes.ts';
+import { hostStatus, requestRestart, setAutoRestart, startRestartWatcher } from './hostRestart.ts';
 
 const app = Fastify({ logger: { level: process.env.TDD_LOG_LEVEL ?? 'warn' }, bodyLimit: 1024 * 1024 });
 
@@ -46,6 +47,20 @@ await app.register(websocket);
 app.get('/ws', { websocket: true }, (socket) => {
   hub.add(socket);
   socket.send(JSON.stringify({ kind: 'projects', projects: projects.list() }));
+  socket.send(JSON.stringify({ kind: 'host', host: hostStatus() }));
+});
+
+app.get('/api/host', async () => hostStatus());
+
+app.post<{ Body: { enabled?: boolean } }>('/api/host/auto-restart', async (req) => {
+  setAutoRestart(Boolean(req.body?.enabled));
+  return hostStatus();
+});
+
+/** Restart now, or as soon as no project is in the middle of a step. */
+app.post('/api/host/restart', async () => {
+  requestRestart();
+  return hostStatus();
 });
 
 app.get('/api/health', async () => ({ ok: true, fakeBuilder: config.fakeBuilder, projectsDir: config.projectsDir }));
@@ -109,13 +124,17 @@ if (fs.existsSync(dist)) {
   });
 }
 
-const shutdown = async () => {
+const stopEverything = async () => {
   await projects.stopAll();
   await app.close();
+};
+const shutdown = async () => {
+  await stopEverything();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 await app.listen({ host: config.host, port: config.apiPort });
+startRestartWatcher(stopEverything);
 console.log(`[host] API on http://${config.host}:${config.apiPort}  projects: ${config.projectsDir}  builder: ${config.fakeBuilder ? `fake (${config.fakeScenario})` : config.claudeBin}`);

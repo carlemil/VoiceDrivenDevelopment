@@ -40,6 +40,7 @@ Run 1 took 13 s and cost about 0.09 USD of usage; run 2 (resume) took 6 s. No fa
 - **A failed `startLive` must stop what it started**, otherwise orphan node processes keep the ports. `startLive` calls `stop()` before rethrowing.
 - **The git guard only polices `app/`, `tests/` and `contracts/`.** Everything else (lockfiles, `.tmp/`, `tdd/`) is host-written, and reverting it broke `package-lock.json`. Projects also get a second commit, `iter-0: install dependencies`, so the lockfile is tracked before the first build.
 - **Spawn node entry points, never `.cmd` shims**, and kill with tree-kill (`taskkill /T /F`). Git Bash on this machine has no `node` on PATH; use PowerShell for host scripts.
+- **Host self-restart.** `server/src/hostRestart.ts` watches `server/src` and `shared/src`. With Auto-restart on (persisted in `<projectsDir>/.host.json`) it stops the prototypes and exits with code 75 once no project is busy (a busy phase, or an orchestrator step queued or running). `scripts/dev.mjs` respawns the API on 75 and sets `TDD_SUPERVISED=1`; without that variable (the smoke test) the watcher is off. The UI refetches state on every websocket reconnect.
 - **tsx `-e` does not support top-level await**; put one-off scripts in a `.mts` file.
 
 ## Real acceptance run (2026-11-29, default model)

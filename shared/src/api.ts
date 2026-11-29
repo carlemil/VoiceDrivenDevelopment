@@ -28,6 +28,9 @@ export interface ProjectState {
   iteration: number;
   phase: Phase;
   phaseDetail?: string;
+  phaseSince?: string;               // when the current phase started (ISO)
+  lastActivity?: ProgressLine;       // the newest thing the builder or host reported doing
+  queued: { seq: number; ts: string; text: string }[]; // the queued utterances themselves
   claims: Record<string, Claim>;
   decisions: Record<string, Decision>;
   pendingQuestions: Question[];
@@ -66,7 +69,24 @@ export type WsMessage =
   | { kind: 'progress'; project: string; runId: string; line: ProgressLine }
   | { kind: 'api_log'; project: string; entry: ApiLogEntry }
   | { kind: 'reload'; project: string }
-  | { kind: 'projects'; projects: ProjectSummary[] };
+  | { kind: 'projects'; projects: ProjectSummary[] }
+  | { kind: 'host'; host: HostStatus };
+
+/** The host process itself: whether a newer version of its code is waiting to be started. */
+export interface HostStatus {
+  startedAt: string;
+  /** False when nothing would start the host again (only scripts/dev.mjs does). */
+  canRestart: boolean;
+  autoRestart: boolean;
+  /** Host source files changed since this process started; a restart picks them up. */
+  pendingRestart: boolean;
+  changedFiles: string[];
+  /** Projects in the middle of a step; a restart waits for them. */
+  busyProjects: string[];
+}
+
+/** Phases in which the host is doing work (as opposed to waiting for the user or idle). */
+export const BUSY_PHASES: Phase[] = ['building', 'compiling', 'starting', 'authoring_tests', 'running_tests', 'repairing'];
 
 export interface ProgressLine {
   ts: string;
@@ -76,6 +96,6 @@ export interface ProgressLine {
 
 export interface VerifyRequest {
   claimId: string;
-  verdict: 'works' | 'fails' | 'skipped';
+  verdict: 'works' | 'fails' | 'skipped' | 'deprecated';
   comment?: string;
 }

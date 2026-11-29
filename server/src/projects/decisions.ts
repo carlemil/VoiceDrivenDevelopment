@@ -38,6 +38,9 @@ export function renderDecisions(s: ProjectState): string {
 
   section('Open claims (awaiting verification)', claims.filter(c => c.status === 'proposed').map(c => `- ${c.id}: ${c.text}`));
   section('Superseded', claims.filter(c => c.status === 'superseded').map(c => `- ${c.id}: ${c.text}`));
+  section('Deprecated by newer information in the chat (do not preserve)', claims
+    .filter(c => c.status === 'deprecated')
+    .map(c => `- ${c.id}: ${c.text}${c.verdict?.comment ? ` — user: "${c.verdict.comment}"` : ''}`));
   section('Pending questions', s.pendingQuestions.map(q => `- ${q.id}: ${q.text}`));
 
   return lines.join('\n');

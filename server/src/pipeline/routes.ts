@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { VerdictKindSchema, type VerdictKind } from '@tdd/shared';
 import { projects } from '../projects/manager.ts';
 import { orchestratorFor } from './orchestrator.ts';
 
@@ -18,10 +19,10 @@ export function registerPipelineRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post<P & { Body: { claimId?: string; verdict?: 'works' | 'fails' | 'skipped'; comment?: string } }>('/api/projects/:name/verify', async (req, reply) => {
+  app.post<P & { Body: { claimId?: string; verdict?: VerdictKind; comment?: string } }>('/api/projects/:name/verify', async (req, reply) => {
     const { claimId, verdict, comment } = req.body ?? {};
-    if (!claimId || !verdict || !['works', 'fails', 'skipped'].includes(verdict)) {
-      return reply.code(400).send({ error: 'claimId and verdict (works|fails|skipped) are required' });
+    if (!claimId || !verdict || !VerdictKindSchema.options.includes(verdict)) {
+      return reply.code(400).send({ error: `claimId and verdict (${VerdictKindSchema.options.join('|')}) are required` });
     }
     orch(req.params.name).verify(claimId, verdict, comment);
     return { ok: true };

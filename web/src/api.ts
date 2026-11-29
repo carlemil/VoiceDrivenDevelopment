@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ApiLogEntry, ProgressLine, ProjectState, ProjectSummary, WsMessage } from '@tdd/shared';
+import type { ApiLogEntry, HostStatus, ProgressLine, ProjectState, ProjectSummary, WsMessage } from '@tdd/shared';
 
 export async function post<T = unknown>(path: string, body: unknown = {}): Promise<T> {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -21,6 +21,7 @@ export interface Store {
   progress: (ProgressLine & { runId: string })[];
   apiLog: ApiLogEntry[];
   reloadToken: number;
+  host?: HostStatus;
 }
 
 /** Live view of the host: project list over the websocket, plus the selected project's state, progress and API log. */
@@ -28,6 +29,7 @@ export function useHost(project: string | undefined) {
   const [store, setStore] = useState<Store>({ connected: false, projects: [], progress: [], apiLog: [], reloadToken: 0 });
   const projectRef = useRef(project);
   projectRef.current = project;
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     let ws: WebSocket | undefined;
@@ -35,7 +37,11 @@ export function useHost(project: string | undefined) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-      ws.onopen = () => setStore(s => ({ ...s, connected: true }));
+      ws.onopen = () => {
+        setStore(s => ({ ...s, connected: true }));
+        // After a host restart the server is a new process: catch up on everything missed while away.
+        refreshRef.current().catch(() => {});
+      };
       ws.onclose = () => {
         setStore(s => ({ ...s, connected: false }));
         if (!closed) retry = setTimeout(connect, 1000);
@@ -43,6 +49,7 @@ export function useHost(project: string | undefined) {
       ws.onmessage = (ev) => {
         const msg = JSON.parse(String(ev.data)) as WsMessage;
         if (msg.kind === 'projects') return setStore(s => ({ ...s, projects: msg.projects }));
+        if (msg.kind === 'host') return setStore(s => ({ ...s, host: msg.host }));
         if (msg.project !== projectRef.current) return;
         setStore(s => {
           switch (msg.kind) {
@@ -67,6 +74,7 @@ export function useHost(project: string | undefined) {
     ]);
     if (projectRef.current === project) setStore(s => ({ ...s, state, apiLog }));
   }, [project]);
+  refreshRef.current = refresh;
 
   useEffect(() => {
     setStore(s => ({ ...s, state: undefined, progress: [], apiLog: [] }));

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   formatClaimId, PROTECTED_STATUSES,
-  type BuildOutput, type Claim, type ClaimId, type ClaimStatus, type LogEvent, type Mode, type TestResult,
+  type BuildOutput, type Claim, type ClaimId, type ClaimStatus, type LogEvent, type Mode, type TestResult, type VerdictKind,
 } from '@tdd/shared';
 import { config } from '../config.ts';
 import type { Project } from '../projects/manager.ts';
@@ -87,7 +87,7 @@ export class Orchestrator {
     return { runId, sessionId: this.p.session.data.builderSessionId ?? randomUUID(), cutoff: (started?.seq ?? q?.seq ?? 1) - 1 };
   }
 
-  verify(claimId: string, verdict: 'works' | 'fails' | 'skipped', comment?: string) {
+  verify(claimId: string, verdict: VerdictKind, comment?: string) {
     const claim = this.p.state().claims[claimId];
     if (!claim) throw new HttpError(404, `no claim ${claimId}`);
     if (claim.status !== 'proposed') throw new HttpError(409, `${claimId} is already ${claim.status}`);
@@ -101,6 +101,11 @@ export class Orchestrator {
       this.status(claimId, 'failed', comment);
       this.decision(`Rejected ${claimId} "${claim.text}": ${comment!.trim()}`, 'rejection', ev.seq);
       for (const old of claim.supersedes) this.restore(old, `replacement ${claimId} failed verification`);
+    } else if (verdict === 'deprecated') {
+      // The user's newer messages make this claim obsolete: no test, no rejection; what it replaced stands
+      // until a later build declares a new replacement.
+      this.status(claimId, 'deprecated', comment);
+      for (const old of claim.supersedes) this.restore(old, `replacement ${claimId} was deprecated by new information`);
     } else {
       this.status(claimId, 'skipped', comment);
       for (const old of claim.supersedes) this.restore(old, `replacement ${claimId} was skipped`);
@@ -135,7 +140,12 @@ export class Orchestrator {
 
   // ---------- scheduling ----------
 
+  /** Steps queued or running. Zero means the project is waiting for the user (or idle), never mid-step. */
+  private pending = 0;
+  get busy() { return this.pending > 0; }
+
   private enqueue(step: () => Promise<void>) {
+    this.pending++;
     this.chain = this.chain.then(async () => {
       try {
         await this.p.started.catch(() => {});
@@ -146,6 +156,8 @@ export class Orchestrator {
         this.p.progress('host', 'error', msg);
         this.p.fail(msg);
         if (!this.retryStep) this.retryStep = () => Promise.resolve();
+      } finally {
+        this.pending--;
       }
     });
   }
@@ -279,6 +291,7 @@ export class Orchestrator {
           const c = s.claims[e.claimId];
           if (e.verdict.verdict === 'fails') lines.push(`User says ${e.claimId} does NOT work ("${c?.text}"): ${e.verdict.comment}`);
           else if (e.verdict.verdict === 'skipped') lines.push(`User skipped ${e.claimId}: ${e.verdict.comment}`);
+          else if (e.verdict.verdict === 'deprecated') lines.push(`User marked ${e.claimId} ("${c?.text}") as deprecated by newer information in the chat${e.verdict.comment ? `: ${e.verdict.comment}` : ''}. Do not preserve it; follow the user's messages instead.`);
           else lines.push(`User confirmed ${e.claimId}.`);
           break;
         }
@@ -615,6 +628,11 @@ export class Orchestrator {
 }
 
 const orchestrators = new Map<string, Orchestrator>();
+
+/** Names of projects whose orchestrator is in the middle of a step. */
+export function busyProjectNames(): string[] {
+  return [...orchestrators.entries()].filter(([, o]) => o.busy).map(([name]) => name);
+}
 
 export function orchestratorFor(p: Project): Orchestrator {
   let o = orchestrators.get(p.name);

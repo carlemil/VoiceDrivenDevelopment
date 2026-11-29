@@ -44,6 +44,8 @@ Then open <http://127.0.0.1:4801> in your browser.
 
 To stop everything, press **Ctrl+C** in the window running `npm run dev`. The prototype servers are stopped together with the host.
 
+**Auto-restart** (the switch in the top bar, on by default) picks up new versions of the host's own code: when files under `server/src` or `shared/src` change, the host restarts itself as soon as no project is in the middle of a step, and the page reconnects on its own. Nothing is lost, because every project's log is on disk. With the switch off, a **Restart host** button appears instead when a new version is waiting. Changes to the UI (`web/src`) always load immediately and need no restart.
+
 ## 4. Your first project
 
 1. Type a short name into **New project name** (lowercase letters, digits and dashes, for example `todo`) and press **Create project**. The project gets its own folder, `.projects/<name>`, with its own git repository.
@@ -54,6 +56,7 @@ A good first message says what the software should do, not how: *"A todo list wh
 
 What happens next:
 
+- The **activity bar** under the top bar always says what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*), and which step of the round it is in (Build → You check claims → Write tests → Run tests). When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
 - The **Builder log** (bottom left) shows what the builder is doing: files it reads and writes, compile checks, test runs.
 - The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
 - The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.
@@ -72,6 +75,9 @@ After each build the **Claims** panel lists what the builder says it built, one 
 - **Mark works** — it does what the claim says.
 - **Mark fails** — it does not. You must say what went wrong; this comment is the most valuable input you can give, because it goes straight into the next build as a rejection the builder must not repeat.
 - **Skip** — you cannot or do not want to check it now. Give a short reason.
+- **Deprecated by new information in chat** (below the other buttons) — something you said in the conversation since this build makes the claim obsolete, so checking it is pointless. No reason is needed; your message is the reason. The claim gets no test, and the next build is told not to keep that behaviour, but to follow what you said instead.
+
+After you choose, the card stays where it is for a moment showing its new state, then moves down to the checked claims, and the cards below it slide up.
 
 Some claims are about the hidden backend:
 

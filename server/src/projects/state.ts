@@ -13,6 +13,7 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
     decisions: {},
     pendingQuestions: [],
     queuedUtterances: 0,
+    queued: [],
     transcript: [],
   };
   const bySeq = new Map<number, LogEvent>();

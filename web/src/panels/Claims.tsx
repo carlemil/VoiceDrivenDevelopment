@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { Claim, ProjectState } from '@tdd/shared';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import type { Claim, ProjectState, VerdictKind } from '@tdd/shared';
 import { post } from '../api.ts';
 
 const STATUS_LABEL: Record<Claim['status'], string> = {
@@ -7,6 +7,7 @@ const STATUS_LABEL: Record<Claim['status'], string> = {
   confirmed: 'confirmed',
   failed: 'fails',
   skipped: 'skipped',
+  deprecated: 'deprecated',
   tested: 'tested',
   test_failed_at_authoring: 'test could not be written',
   superseded: 'replaced',
@@ -24,22 +25,25 @@ function ClaimCard({ project, claim, all, onShowApi }: { project: string; claim:
   const [mode, setMode] = useState<'fails' | 'skipped' | undefined>();
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  // A claim that just got its verdict stays here, the same size, showing its new state, until it moves down.
+  const decided = claim.status !== 'proposed';
 
-  async function send(verdict: 'works' | 'fails' | 'skipped') {
+  async function send(verdict: VerdictKind) {
     try {
-      await post(`/api/projects/${project}/verify`, { claimId: claim.id, verdict, comment: verdict === 'works' ? undefined : comment });
-      setError('');
-      setMode(undefined);
+      const withComment = verdict === 'fails' || verdict === 'skipped';
+      await post(`/api/projects/${project}/verify`, { claimId: claim.id, verdict, comment: withComment ? comment : undefined });
+      setError(''); // the comment form stays open while the card shows its new state, so its size does not jump
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   }
 
   return (
-    <li className="claim" aria-label={`Claim ${claim.id}`}>
+    <li className={decided ? `claim leaving leaving-${claim.status}` : 'claim'} aria-label={`Claim ${claim.id}`} data-flip={claim.id}>
       <div className="claim-head">
         <strong>{claim.id}</strong>
         <span className={`badge evidence-${claim.evidence}`}>{EVIDENCE_LABEL[claim.evidence]}</span>
+        {decided && <span className={`badge verdict-badge status-${claim.status}`} role="status">{STATUS_LABEL[claim.status]}</span>}
       </div>
       <p className="claim-text">{claim.text}</p>
       <ol className="steps">
@@ -61,32 +65,117 @@ function ClaimCard({ project, claim, all, onShowApi }: { project: string; claim:
       {claim.apiLogFilter && (
         <button type="button" className="link" onClick={() => onShowApi(claim)}>Show in API log {claim.id}</button>
       )}
-      <div className="verdicts">
-        <button type="button" className="ok" onClick={() => send('works')}>Mark works {claim.id}</button>
-        <button type="button" className="bad" onClick={() => setMode('fails')} aria-pressed={mode === 'fails'}>Mark fails {claim.id}</button>
-        <button type="button" onClick={() => setMode('skipped')} aria-pressed={mode === 'skipped'}>Skip {claim.id}</button>
-      </div>
-      {mode && (
-        <form className="verdict-form" onSubmit={e => { e.preventDefault(); void send(mode); }}>
-          <label>
-            {mode === 'fails' ? 'What went wrong?' : 'Why skip it?'}
-            <textarea aria-label={`Comment for ${claim.id}`} value={comment} rows={2} onChange={e => setComment(e.target.value)} />
-          </label>
-          <button type="submit" disabled={!comment.trim()}>Submit verdict {claim.id}</button>
-        </form>
-      )}
+      <fieldset className="verdict-controls" disabled={decided}>
+        <div className="verdicts">
+          <button type="button" className="ok" onClick={() => send('works')}>Mark works {claim.id}</button>
+          <button type="button" className="bad" onClick={() => setMode('fails')} aria-pressed={mode === 'fails'}>Mark fails {claim.id}</button>
+          <button type="button" onClick={() => setMode('skipped')} aria-pressed={mode === 'skipped'}>Skip {claim.id}</button>
+        </div>
+        <div className="verdicts verdicts-secondary">
+          <button type="button" aria-label={`Deprecated by new information in chat ${claim.id}`}
+            title="Your later messages in the chat make this claim obsolete. It gets no test and the builder will not preserve it."
+            onClick={() => send('deprecated')}>Deprecated by new information in chat</button>
+        </div>
+        {mode && (
+          <form className="verdict-form" onSubmit={e => { e.preventDefault(); void send(mode); }}>
+            <label>
+              {mode === 'fails' ? 'What went wrong?' : 'Why skip it?'}
+              <textarea aria-label={`Comment for ${claim.id}`} value={comment} rows={2} onChange={e => setComment(e.target.value)} />
+            </label>
+            <button type="submit" disabled={!comment.trim()}>Submit verdict {claim.id}</button>
+          </form>
+        )}
+      </fieldset>
       {error && <p role="alert" className="error-text">{error}</p>}
     </li>
   );
 }
 
+/** How long a card that just got a verdict stays in place, showing its new state, before it moves down. */
+const HOLD_MS = 900;
+const MOVE_MS = 450;
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/**
+ * Claims that just left `proposed`. They keep their place in the open list for HOLD_MS so the user sees the
+ * new state, then drop out and render in the history. The state is set in a layout effect, so the card
+ * never disappears for a frame in between.
+ */
+function useLeaving(claims: Record<string, Claim>, project: string) {
+  const prev = useRef<{ project: string; proposed: Set<string> }>({ project, proposed: new Set() });
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const switched = prev.current.project !== project;
+    const was = switched ? new Set<string>() : prev.current.proposed;
+    const now = new Set(Object.values(claims).filter(c => c.status === 'proposed').map(c => c.id));
+    prev.current = { project, proposed: now };
+    if (switched) { setLeaving(new Set()); return; }
+    const left = [...was].filter(id => !now.has(id) && claims[id]);
+    if (left.length === 0) return;
+    setLeaving(s => new Set([...s, ...left]));
+    // Not cleared when claims change again: every state update re-runs this effect.
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      setLeaving(s => { const n = new Set(s); left.forEach(id => n.delete(id)); return n; });
+    }, reducedMotion() ? 300 : HOLD_MS);
+    timers.current.add(t);
+  }, [claims, project]);
+  useLayoutEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
+  // Claims that left `proposed` in this very render are not in `leaving` until the effect runs; count them
+  // in now, so no render ever shows them in the history before their hold is over.
+  const was = prev.current.project === project ? prev.current.proposed : new Set<string>();
+  const justLeft = [...was].filter(id => claims[id] && claims[id].status !== 'proposed');
+  return justLeft.length ? new Set([...leaving, ...justLeft]) : leaving;
+}
+
+/** Layout position of an element relative to the document, ignoring transforms and scrolling. */
+function layoutPos(el: HTMLElement) {
+  let x = 0, y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop; }
+  return { x, y };
+}
+
+/**
+ * FLIP: after every render, elements marked data-flip="<claim id>" that changed position animate from where
+ * they were to where they are. A claim keeps its key when it moves from the open list to the history, so the
+ * moved claim glides down and the cards below it slide up.
+ */
+function useFlip(root: RefObject<HTMLElement | null>) {
+  const last = useRef(new Map<string, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const base = layoutPos(el);
+    const next = new Map<string, { x: number; y: number }>();
+    const animate = !reducedMotion();
+    for (const node of el.querySelectorAll<HTMLElement>('[data-flip]')) {
+      const key = node.dataset.flip!;
+      const p = layoutPos(node);
+      const pos = { x: p.x - base.x, y: p.y - base.y };
+      next.set(key, pos);
+      const old = last.current.get(key);
+      if (!animate || !old) continue;
+      const dx = old.x - pos.x, dy = old.y - pos.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        { duration: MOVE_MS, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+    last.current = next;
+  });
+}
+
 export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (c: Claim) => void }) {
   const claims = Object.values(state.claims).sort((a, b) => a.id.localeCompare(b.id));
-  const open = claims.filter(c => c.status === 'proposed');
-  const done = claims.filter(c => c.status !== 'proposed').reverse();
+  const leaving = useLeaving(state.claims, state.name);
+  const root = useRef<HTMLElement>(null);
+  useFlip(root);
+  const open = claims.filter(c => c.status === 'proposed' || leaving.has(c.id));
+  const done = claims.filter(c => c.status !== 'proposed' && !leaving.has(c.id)).reverse();
+  const toCheck = claims.filter(c => c.status === 'proposed').length;
   return (
-    <section className="panel claims" aria-label="Claims">
-      <h2>Claims {open.length > 0 && <span className="count">{open.length} to check</span>}</h2>
+    <section className="panel claims" aria-label="Claims" ref={root}>
+      <h2>Claims {toCheck > 0 && <span className="count">{toCheck} to check</span>}</h2>
       {open.length > 0 && (
         <div className="gate" role="status">
           Check every claim before the next build. Messages you send now are queued, not lost.
@@ -101,7 +190,7 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
       {done.length > 0 && (
         <ul className="claim-history" aria-label="Checked claims">
           {done.map(c => (
-            <li key={c.id} className={`status-${c.status}`}>
+            <li key={c.id} className={`status-${c.status}`} data-flip={c.id}>
               <span className={`badge status-${c.status}`}>{STATUS_LABEL[c.status]}</span>{' '}
               <strong>{c.id}</strong> {c.text}
               {c.verdict?.comment && <div className="comment">“{c.verdict.comment}”</div>}

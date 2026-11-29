@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { ApiLogFilter, Claim, Phase } from '@tdd/shared';
+import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '@tdd/shared';
 import { post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
 import { Questions, Transcript } from './panels/Transcript.tsx';
@@ -9,6 +9,8 @@ import { RepairReview, Tests } from './panels/Tests.tsx';
 import { Decisions } from './panels/Decisions.tsx';
 import { ApiLog } from './panels/ApiLog.tsx';
 import { BuilderLog } from './panels/BuilderLog.tsx';
+import { ActivityBar } from './panels/ActivityBar.tsx';
+import { HostControl } from './panels/HostControl.tsx';
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: 'Ready',
@@ -23,8 +25,6 @@ const PHASE_LABEL: Record<Phase, string> = {
   awaiting_repair_review: 'Waiting for your repair review',
   error: 'Error',
 };
-
-const BUSY: Phase[] = ['building', 'compiling', 'starting', 'authoring_tests', 'running_tests', 'repairing'];
 
 function useHashProject(): [string | undefined, (p: string) => void] {
   const read = () => decodeURIComponent(location.hash.slice(1)) || undefined;
@@ -98,7 +98,8 @@ export default function App() {
             {s.queuedUtterances > 0 && !BUSY.includes(s.phase) && s.phase !== 'idle' ? ` · ${s.queuedUtterances} queued` : ''}
           </span>
         )}
-        {!host.connected && <span className="phase phase-error">Host disconnected</span>}
+        <HostControl host={host.host} connected={host.connected} />
+        {!host.connected && !host.host?.pendingRestart && <span className="phase phase-error">Host disconnected</span>}
       </header>
 
       {!project && (
@@ -118,6 +119,7 @@ export default function App() {
               <button type="button" onClick={() => post(`/api/projects/${s.name}/retry`).catch(() => {})}>Retry</button>
             </div>
           )}
+          <ActivityBar state={s} progress={host.progress} />
           <main className="columns">
             <div className="col left">
               <Transcript state={s} />

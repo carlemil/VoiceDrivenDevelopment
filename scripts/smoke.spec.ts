@@ -94,10 +94,10 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await expect(phase(page)).toContainText('Waiting for your verdicts');
   await expect(results.getByText('passed')).toHaveCount(2);
 
-  await page.getByRole('button', { name: 'Skip C-0004' }).click();
-  await page.getByRole('textbox', { name: 'Comment for C-0004' }).fill('checked the label by eye');
-  await page.getByRole('button', { name: 'Submit verdict C-0004' }).click();
+  await page.getByRole('button', { name: 'Deprecated by new information in chat C-0004' }).click();
   await expect(phase(page)).toContainText('Ready');
+  await expect(page.getByRole('list', { name: 'Checked claims' }).getByText('deprecated')).toBeVisible();
+  expect(fs.readFileSync(path.join(projectDir, 'tdd', 'DECISIONS.md'), 'utf8')).toMatch(/Deprecated by newer information[\s\S]*C-0004/);
 
   // 8. the record
   const types = logTypes();

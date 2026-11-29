@@ -38,6 +38,8 @@ export class Project {
   live?: PrototypeInstance;
   phase: Phase = 'idle';
   phaseDetail?: string;
+  phaseSince = new Date().toISOString();
+  lastActivity?: ProgressLine;
   lastError?: string;
   /** Log seq the running build has already taken in (utterances after it are still queued). */
   buildCutoff = 0;
@@ -81,8 +83,11 @@ export class Project {
       iteration: Math.max(this.cached.iteration, this.iteration),
       phase: this.phase,
       phaseDetail: this.phaseDetail,
+      phaseSince: this.phaseSince,
+      lastActivity: this.lastActivity,
       lastError: this.lastError,
       queuedUtterances: this.pendingUtterances().length,
+      queued: this.pendingUtterances().map(e => ({ seq: e.seq, ts: e.ts, text: e.type === 'utterance' ? e.text : '' })),
       ports: this.session.data.ports ?? this.cached.ports,
     };
   }
@@ -115,6 +120,10 @@ export class Project {
   }
 
   setPhase(phase: Phase, detail?: string) {
+    if (phase !== this.phase) {
+      this.phaseSince = new Date().toISOString();
+      this.lastActivity = undefined;
+    }
     this.phase = phase;
     this.phaseDetail = detail;
     if (phase !== 'error') this.lastError = undefined;
@@ -125,13 +134,16 @@ export class Project {
   fail(message: string) {
     this.lastError = message;
     this.phase = 'error';
+    this.phaseSince = new Date().toISOString();
     this.phaseDetail = undefined;
     this.pushState();
     projects.broadcastList();
   }
 
   progress(runId: string, type: ProgressLine['type'], text: string) {
-    hub.broadcast({ kind: 'progress', project: this.name, runId, line: { ts: new Date().toISOString(), type, text } });
+    const line = { ts: new Date().toISOString(), type, text };
+    if (type !== 'text' || text.length < 400) this.lastActivity = line;
+    hub.broadcast({ kind: 'progress', project: this.name, runId, line });
   }
 
   summary(): ProjectSummary {
