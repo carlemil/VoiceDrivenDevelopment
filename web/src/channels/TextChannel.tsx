@@ -48,6 +48,7 @@ export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtte
   return (
     <form className="composer" onSubmit={send}>
       {hint && <p className="hint">{hint}</p>}
+      <div className="entry">
       <textarea
         aria-label="Message input"
         placeholder={voice.listening ? 'Listening… speak now.' : 'Describe what the software should do, or what to change…  (Ctrl+Enter sends)'}
@@ -59,9 +60,7 @@ export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtte
         onChange={e => { setText(e.target.value); if (!e.target.value) spoken.current = false; }}
         onKeyDown={onKey}
       />
-      <div className="row">
-        {voice.listening && <span className="listening-note" role="status">Listening — press the microphone again to stop.</span>}
-        {(error || voice.error) && <span role="alert" className="error-text">{error || voice.error}</span>}
+      <div className="actions">
         <button
           type="button"
           className={`mic${voice.listening ? ' mic-on' : ''}`}
@@ -77,6 +76,13 @@ export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtte
         </button>
         <button type="submit" className="primary" disabled={disabled || busy || !text.trim()}>Send</button>
       </div>
+      </div>
+      {(voice.listening || error || voice.error) && (
+        <div className="row">
+          {voice.listening && <span className="listening-note" role="status">Listening — press the microphone again to stop.</span>}
+          {(error || voice.error) && <span role="alert" className="error-text">{error || voice.error}</span>}
+        </div>
+      )}
     </form>
   );
 }
