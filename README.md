@@ -6,7 +6,7 @@ TalkDrivenDevelopment is a local web app that sits between you and an AI builder
 
 [Homepage](https://carlemil.github.io/TalkDrivenDevelopment/) · [User guide](docs/USER-GUIDE.md) · [Host notes](docs/HOST-NOTES.md)
 
-![The TalkDrivenDevelopment UI: conversation on the left, the live prototype in the middle, claims, tests and decisions on the right](docs/assets/screenshot.png)
+![The TalkDrivenDevelopment UI: a status bar on top, conversation on the left, step pills above the live prototype in the middle, claims, tests and decisions on the right](docs/assets/screenshot.png)
 
 ## Why
 
