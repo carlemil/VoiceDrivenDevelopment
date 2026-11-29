@@ -50,7 +50,7 @@ To stop everything, press **Ctrl+C** in the window running `npm run dev`. The pr
 
 1. Press **Create project**, type a short name into the dialog (lowercase letters, digits and dashes, for example `todo`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository.
 2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The bar at the top says **Ready — describe what to build or change next.** when it is done.
-3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter).
+3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter). Or press the **microphone** button next to Send and say it: the words appear in the box as you speak. Press the microphone again to stop, fix anything it misheard, then press **Send**. Spoken messages are marked *spoken* in the conversation.
 
 A good first message says what the software should do, not how: *"A todo list where I can add items and they survive a restart."*
 
@@ -123,6 +123,7 @@ Pick a project in the **Project** list at the top; each project keeps its own pr
 - **Red error bar with Retry** — a builder run timed out, failed, or did not return its structured answer. Press **Retry**; a timed-out run continues its previous session.
 - **"Guard reverted changes" in the conversation** — the builder tried to edit a file it may not touch (for example a test while building, or a config file). The change was undone; nothing for you to do.
 - **Compile errors in the Builder log** — the host type-checks after each build and sends errors back to the builder up to two times. If they remain, the prototype is shown anyway and the errors go into the next build.
+- **Microphone button is greyed out** — this browser has no speech recognition (Firefox, for example). Use Chrome or Edge. **"Microphone access is blocked"** — allow the microphone for `127.0.0.1:4801` in the browser's site settings (the icon left of the address) and press the microphone again. **"Didn't hear anything"** — it stops after a few seconds of silence; press it again and speak.
 - **First project is slow** — `npm install` and the one-time Playwright browser download. Later projects reuse the npm cache.
 - **Port already in use** — something else is on 4800/4801. Start on other ports:
 
@@ -136,6 +137,7 @@ $env:TDD_HOST_PORT='5800'; $env:TDD_UI_PORT='5801'; npm run dev
 ## 12. Cost and safety
 
 - Each build, test-writing and repair step is one headless Claude Code run on your own subscription. A typical build takes one to a few minutes. As a reference, a first todo-list build plus its tests, followed by a refactor plus its tests, took about 2.5 minutes and about 0.75 USD worth of usage. Each run is capped by a dollar limit (default 5 USD per run, `TDD_MAX_BUDGET_USD` or `server/src/config.ts`), and by time limits.
+- Voice input uses your browser's speech recognition. In Chrome and Edge the audio is sent to Google's or Microsoft's speech service to be turned into text, so it needs an internet connection, and you should not dictate anything you would not send there. Only the resulting text reaches the host. Typing works entirely locally.
 - To try the whole flow without spending anything, start with the scripted fake builder. It replays a fixed todo-list story regardless of what you type:
 
 ```powershell
@@ -146,4 +148,4 @@ $env:TDD_FAKE_BUILDER='1'; npm run dev
 
 ## 13. Coming later
 
-Voice input (talk instead of typing) and spoken summaries from the builder. The text box stays as the fallback.
+Spoken summaries from the builder, read aloud after each build.

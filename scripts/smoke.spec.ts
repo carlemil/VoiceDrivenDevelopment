@@ -15,11 +15,39 @@ async function say(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
+/** Dictates `text` through the microphone button, with a stand-in for the browser's speech recognition. */
+async function speak(page: Page, text: string) {
+  await page.getByRole('button', { name: 'Start voice input' }).click();
+  await page.evaluate(t => {
+    const rec = (window as unknown as { __rec: { onresult: (e: unknown) => void } }).__rec;
+    rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] });
+  }, text);
+  await page.getByRole('button', { name: 'Stop voice input' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message input' })).toHaveValue(text);
+  await page.getByRole('button', { name: 'Send' }).click();
+}
+
+function logEvents(): { type: string; channel?: string }[] {
+  return fs.readFileSync(path.join(projectDir, 'tdd', 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+}
+
 function logTypes(): string[] {
   return fs.readFileSync(path.join(projectDir, 'tdd', 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).type);
 }
 
 test('talk, verify, test, refactor and repair a todo prototype', async ({ page }) => {
+  // Headless browsers cannot hear; this stands in for the Web Speech API so the microphone path is exercised.
+  await page.addInitScript(() => {
+    class FakeRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor() { (window as unknown as { __rec: unknown }).__rec = this; }
+      start() {}
+      stop() { setTimeout(() => this.onend?.(), 0); }
+      abort() { setTimeout(() => this.onend?.(), 0); }
+    }
+    (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = FakeRecognition;
+  });
   await page.goto('/');
 
   // 4. first project
@@ -30,7 +58,9 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   expect(fs.existsSync(path.join(projectDir, '.git'))).toBe(true);
   expect(logTypes().slice(0, 2)).toEqual(['project_created', 'servers']);
 
-  await say(page, 'A todo list where I can add items and they survive a restart');
+  await speak(page, 'A todo list where I can add items and they survive a restart');
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText('spoken')).toBeVisible();
+  expect(logEvents().find(e => e.type === 'utterance')?.channel).toBe('voice');
 
   // 5. interview
   const questions = page.getByRole('form', { name: 'Builder questions' });

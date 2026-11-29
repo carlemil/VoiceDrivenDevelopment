@@ -101,4 +101,4 @@ Each build, test-writing or repair step is one headless Claude Code run on your 
 
 ## Status
 
-An early, working prototype for personal, local use. Text input only for now. Voice input and spoken summaries are planned, with the text box kept as the fallback. Developed and tested on Windows 11.
+An early, working prototype for personal, local use. Type or speak: the microphone button dictates into the message box (browser speech recognition, so Chrome or Edge). Spoken summaries from the builder are planned. Developed and tested on Windows 11.

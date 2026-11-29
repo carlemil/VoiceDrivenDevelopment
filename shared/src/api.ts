@@ -49,6 +49,8 @@ export interface TranscriptEntry {
   ts: string;
   who: 'you' | 'builder' | 'host';
   text: string;
+  /** Set when you spoke the message instead of typing it. */
+  via?: 'voice';
 }
 
 export interface ProjectSummary { name: string; iteration: number; phase: Phase }
