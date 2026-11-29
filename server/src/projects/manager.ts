@@ -1,0 +1,298 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Actor, EventBody, LogEvent, Phase, ProgressLine, ProjectState, ProjectSummary } from '@tdd/shared';
+import { config } from '../config.ts';
+import { hub } from '../ws.ts';
+import { exec } from '../util/proc.ts';
+import { EventLog } from './log.ts';
+import { SessionStore } from './session.ts';
+import { Git } from './git.ts';
+import { reduce } from './state.ts';
+import { renderDecisions } from './decisions.ts';
+import { ApiLogStore, parseApiLine } from '../runtime/apiLog.ts';
+import { PrototypeInstance } from '../runtime/procs.ts';
+import { allocatePorts } from '../runtime/ports.ts';
+import { orchestratorFor } from '../pipeline/orchestrator.ts';
+
+export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+function npmCli(): string {
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ].filter((p): p is string => Boolean(p && p.endsWith('.js')));
+  const found = candidates.find(p => fs.existsSync(p));
+  if (!found) throw new Error('Cannot find npm-cli.js next to node.exe');
+  return found;
+}
+
+let chromiumInstalled = false;
+
+/** One project under .projects/<name>. Owns its log, git repo and live prototype instance. */
+export class Project {
+  readonly dir: string;
+  readonly log: EventLog;
+  readonly session: SessionStore;
+  readonly git: Git;
+  readonly apiLog: ApiLogStore;
+  live?: PrototypeInstance;
+  phase: Phase = 'idle';
+  phaseDetail?: string;
+  lastError?: string;
+  /** Log seq the running build has already taken in (utterances after it are still queued). */
+  buildCutoff = 0;
+  /** Resolves when npm install has finished. */
+  ready: Promise<void> = Promise.resolve();
+  /** Resolves when the first start of the live prototype has finished (or failed). */
+  started: Promise<void> = Promise.resolve();
+  private cached?: ProjectState;
+
+  constructor(readonly name: string) {
+    this.dir = path.join(config.projectsDir, name);
+    this.log = new EventLog(this.dir);
+    this.session = new SessionStore(this.dir);
+    this.git = new Git(this.dir);
+    this.apiLog = new ApiLogStore(this.dir);
+  }
+
+  get iteration(): number {
+    return this.session.data.iteration ?? 0;
+  }
+
+  nextIteration(): number {
+    const n = this.iteration + 1;
+    this.session.update({ iteration: n });
+    return n;
+  }
+
+  append(body: EventBody, actor: Actor = 'host'): LogEvent {
+    const ev = this.log.append(body, actor, this.iteration);
+    this.cached = undefined;
+    this.persistViews();
+    hub.broadcast({ kind: 'event', project: this.name, event: ev });
+    this.pushState();
+    return ev;
+  }
+
+  state(): ProjectState {
+    this.cached ??= reduce(this.name, this.log.all());
+    return {
+      ...this.cached,
+      iteration: Math.max(this.cached.iteration, this.iteration),
+      phase: this.phase,
+      phaseDetail: this.phaseDetail,
+      lastError: this.lastError,
+      queuedUtterances: this.pendingUtterances().length,
+      ports: this.session.data.ports ?? this.cached.ports,
+    };
+  }
+
+  /** seq of the newest log entry a successful build has taken into account. */
+  lastBuildInputSeq(): number {
+    const builds = this.log.all().filter(e => e.type === 'build');
+    const last = builds.at(-1);
+    return last && last.type === 'build' ? last.inputSeq : 0;
+  }
+
+  /** Utterances no build has taken in yet. */
+  pendingUtterances() {
+    const after = Math.max(this.lastBuildInputSeq(), this.buildCutoff);
+    return this.log.all().filter(e => e.type === 'utterance' && e.seq > after);
+  }
+
+  private persistViews() {
+    const s = this.state();
+    fs.writeFileSync(path.join(this.dir, 'tdd', 'state.json'), JSON.stringify(s, null, 2));
+    fs.writeFileSync(path.join(this.dir, 'tdd', 'DECISIONS.md'), renderDecisions(s));
+  }
+
+  decisionsMarkdown(): string {
+    return renderDecisions(this.state());
+  }
+
+  pushState() {
+    hub.broadcast({ kind: 'state', project: this.name, state: this.state() });
+  }
+
+  setPhase(phase: Phase, detail?: string) {
+    this.phase = phase;
+    this.phaseDetail = detail;
+    if (phase !== 'error') this.lastError = undefined;
+    this.pushState();
+    projects.broadcastList();
+  }
+
+  fail(message: string) {
+    this.lastError = message;
+    this.phase = 'error';
+    this.phaseDetail = undefined;
+    this.pushState();
+    projects.broadcastList();
+  }
+
+  progress(runId: string, type: ProgressLine['type'], text: string) {
+    hub.broadcast({ kind: 'progress', project: this.name, runId, line: { ts: new Date().toISOString(), type, text } });
+  }
+
+  summary(): ProjectSummary {
+    return { name: this.name, iteration: this.iteration, phase: this.phase };
+  }
+
+  // ---------- setup ----------
+
+  async npmInstall(runId = 'setup'): Promise<void> {
+    this.progress(runId, 'info', 'npm install …');
+    const r = await exec(process.execPath, [npmCli(), 'install', '--no-audit', '--no-fund', '--loglevel=error'], {
+      cwd: this.dir,
+      timeoutMs: 10 * 60_000,
+      onLine: (line) => { if (line.trim()) this.progress(runId, 'info', line); },
+    });
+    if (r.code !== 0) throw new Error(`npm install failed (${r.code}):\n${(r.stderr || r.stdout).slice(-4000)}`);
+    if (!chromiumInstalled) {
+      this.progress(runId, 'info', 'Installing the Playwright Chromium browser (first project only) …');
+      const pw = await exec(process.execPath, [path.join(this.dir, 'node_modules', '@playwright', 'test', 'cli.js'), 'install', 'chromium'], {
+        cwd: this.dir,
+        timeoutMs: 10 * 60_000,
+      });
+      if (pw.code !== 0) throw new Error(`playwright install chromium failed:\n${(pw.stderr || pw.stdout).slice(-4000)}`);
+      chromiumInstalled = true;
+    }
+    this.progress(runId, 'info', 'Dependencies installed.');
+  }
+
+  // ---------- live prototype ----------
+
+  async ensurePorts() {
+    const claimed = new Set<number>([config.apiPort, config.uiPort]);
+    for (const p of projects.loaded()) {
+      if (p === this || !p.session.data.ports) continue;
+      Object.values(p.session.data.ports).forEach(n => claimed.add(n));
+    }
+    const ports = await allocatePorts(config.portBase, config.portSpan, claimed, this.session.data.ports);
+    this.session.update({ ports });
+    return ports;
+  }
+
+  async startLive() {
+    await this.ready;
+    const ports = await this.ensurePorts();
+    await this.live?.stop();
+    this.live = new PrototypeInstance({
+      projectDir: this.dir,
+      kind: 'live',
+      web: ports.web,
+      api: ports.api,
+      startTimeoutMs: config.timeouts.serverStartMs,
+      onLine: (proc, line) => {
+        const entry = proc === 'api' ? parseApiLine(line) : undefined;
+        if (entry) {
+          this.apiLog.add(entry);
+          hub.broadcast({ kind: 'api_log', project: this.name, entry });
+        }
+      },
+    });
+    try {
+      await this.live.start();
+    } catch (err) {
+      await this.live.stop();
+      throw err;
+    }
+    this.append({ type: 'servers', live: { web: ports.web, api: ports.api }, test: { web: ports.testWeb, api: ports.testApi }, action: 'start' });
+    hub.broadcast({ kind: 'reload', project: this.name });
+  }
+
+  async restartLiveApi() {
+    if (!this.live) return this.startLive();
+    await this.live.restartApi();
+    const ports = this.session.data.ports!;
+    this.append({ type: 'servers', live: { web: ports.web, api: ports.api }, test: { web: ports.testWeb, api: ports.testApi }, action: 'restart_api' });
+  }
+
+  async stopLive() {
+    await this.live?.stop();
+    this.live = undefined;
+  }
+}
+
+class ProjectRegistry {
+  private readonly map = new Map<string, Project>();
+
+  loaded(): Project[] {
+    return [...this.map.values()];
+  }
+
+  list(): ProjectSummary[] {
+    const names = fs.readdirSync(config.projectsDir, { withFileTypes: true })
+      .filter(d => d.isDirectory() && NAME_RE.test(d.name) && fs.existsSync(path.join(config.projectsDir, d.name, 'tdd', 'log.jsonl')))
+      .map(d => d.name)
+      .sort();
+    return names.map(n => this.map.get(n)?.summary() ?? { name: n, iteration: this.peekIteration(n), phase: 'idle' as Phase });
+  }
+
+  private peekIteration(name: string): number {
+    try {
+      const s = JSON.parse(fs.readFileSync(path.join(config.projectsDir, name, 'tdd', 'session.json'), 'utf8')) as { iteration?: number };
+      return s.iteration ?? 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  broadcastList() {
+    hub.broadcast({ kind: 'projects', projects: this.list() });
+  }
+
+  exists(name: string) {
+    return fs.existsSync(path.join(config.projectsDir, name, 'tdd', 'log.jsonl'));
+  }
+
+  /** Returns a loaded project, opening it (and starting its live servers in the background) if needed. */
+  get(name: string): Project {
+    if (!NAME_RE.test(name)) throw Object.assign(new Error('invalid project name'), { statusCode: 400 });
+    let p = this.map.get(name);
+    if (p) return p;
+    if (!this.exists(name)) throw Object.assign(new Error(`no project named ${name}`), { statusCode: 404 });
+    p = new Project(name);
+    this.map.set(name, p);
+    const proj = p;
+    proj.ready = fs.existsSync(path.join(proj.dir, 'node_modules')) ? Promise.resolve() : proj.npmInstall();
+    proj.setPhase('starting', 'Starting the prototype');
+    proj.started = proj.startLive()
+      .then(() => proj.setPhase('idle'))
+      .catch(err => proj.fail(`Could not start the prototype: ${err instanceof Error ? err.message : String(err)}`));
+    orchestratorFor(proj);
+    return proj;
+  }
+
+  async create(name: string): Promise<Project> {
+    if (!NAME_RE.test(name)) {
+      throw Object.assign(new Error('Project names use lowercase letters, digits and dashes, max 40 characters.'), { statusCode: 400 });
+    }
+    const dir = path.join(config.projectsDir, name);
+    if (fs.existsSync(dir)) throw Object.assign(new Error(`${name} already exists`), { statusCode: 409 });
+
+    fs.cpSync(config.templateDir, dir, { recursive: true });
+    fs.renameSync(path.join(dir, 'gitignore.txt'), path.join(dir, '.gitignore'));
+    const p = new Project(name);
+    this.map.set(name, p);
+    await p.git.init();
+    p.append({ type: 'project_created', name, template: 'prototype' });
+    await p.git.commitAll('iter-0: project template');
+    p.setPhase('starting', 'Installing dependencies');
+    this.broadcastList();
+
+    p.ready = p.npmInstall().then(async () => { await p.git.commitAll('iter-0: install dependencies'); });
+    p.started = p.ready
+      .then(() => { p.setPhase('starting', 'Starting the prototype'); return p.startLive(); })
+      .then(() => p.setPhase('idle'))
+      .catch(err => p.fail(err instanceof Error ? err.message : String(err)));
+    orchestratorFor(p);
+    return p;
+  }
+
+  async stopAll() {
+    await Promise.all(this.loaded().map(p => p.stopLive()));
+  }
+}
+
+export const projects = new ProjectRegistry();

@@ -1,0 +1,15 @@
+{
+  "mode": "built",
+  "summary": "The text box for new todos is now labelled \"Add a todo\".",
+  "claims": [
+    {
+      "tmpId": "t1",
+      "text": "The text box for new todos is labelled \"Add a todo\".",
+      "verifyHow": ["Look at the text box above the list", "Its label reads \"Add a todo\""],
+      "evidence": "ui"
+    }
+  ],
+  "decisions": [],
+  "dependencies": [],
+  "changedFiles": ["app/web/src/App.tsx"]
+}

@@ -1,0 +1,8 @@
+{
+  "mode": "built",
+  "summary": "I split the page into two cards (adding and listing) in a separate component file. Behaviour is unchanged, so there is nothing new to verify.",
+  "claims": [],
+  "decisions": [],
+  "dependencies": [],
+  "changedFiles": ["app/web/src/App.tsx", "app/web/src/TodoCard.tsx"]
+}

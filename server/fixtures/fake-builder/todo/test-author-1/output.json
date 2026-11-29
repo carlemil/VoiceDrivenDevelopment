@@ -1,0 +1,9 @@
+{
+  "tests": [
+    { "claimId": "C-0001", "specFile": "tests/e2e/C-0001.spec.ts", "locatorFile": "tests/locators/C-0001.ts", "kind": "e2e" },
+    { "claimId": "C-0002", "specFile": "tests/api/C-0002.spec.ts", "kind": "api" },
+    { "claimId": "C-0003", "specFile": "tests/e2e/C-0003.spec.ts", "locatorFile": "tests/locators/C-0003.ts", "kind": "e2e" }
+  ],
+  "testidsAdded": [],
+  "notes": "Tests find elements by label and role only."
+}

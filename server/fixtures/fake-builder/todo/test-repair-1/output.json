@@ -1,0 +1,6 @@
+{
+  "claimId": "C-0001",
+  "locatorFile": "tests/locators/C-0001.ts",
+  "changed": true,
+  "explanation": "The text box label changed from \"New todo\" to \"Add a todo\"; the locator now uses the new label. The behaviour is the same."
+}

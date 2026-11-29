@@ -1,0 +1,26 @@
+{
+  "name": "talkdrivendevelopment",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Talk to it, it builds a prototype, you verify every claim, confirmed claims become tests.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "spike": "node scripts/spike-claude.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "smoke": "npx playwright test -c scripts/playwright.smoke.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "typescript": "~5.9.3"
+  }
+}

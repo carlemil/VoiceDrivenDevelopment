@@ -1,0 +1,8 @@
+{
+  "mode": "interview",
+  "summary": "Before I build the todo list I need one decision about the data model.",
+  "questions": [
+    { "id": "q1", "text": "Should todos have a done state?", "options": ["Yes", "No, not yet"] }
+  ],
+  "changedFiles": []
+}

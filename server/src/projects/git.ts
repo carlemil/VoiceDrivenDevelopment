@@ -1,0 +1,75 @@
+import { exec } from '../util/proc.ts';
+
+export class Git {
+  constructor(private readonly cwd: string) {}
+
+  private async run(args: string[], allowFail = false) {
+    const r = await exec('git', args, { cwd: this.cwd, timeoutMs: 60_000 });
+    if (r.code !== 0 && !allowFail) {
+      throw new Error(`git ${args.join(' ')} failed: ${r.stderr || r.stdout}`);
+    }
+    return r;
+  }
+
+  async init() {
+    await this.run(['init', '-b', 'main']);
+    await this.run(['config', 'user.name', 'TalkDrivenDevelopment']);
+    await this.run(['config', 'user.email', 'tdd@localhost']);
+    await this.run(['config', 'core.autocrlf', 'false']);
+  }
+
+  /** Stages everything and commits. Returns the new commit hash, or undefined if nothing changed. */
+  async commitAll(message: string): Promise<string | undefined> {
+    await this.run(['add', '-A']);
+    const status = await this.run(['status', '--porcelain']);
+    if (!status.stdout.trim()) return undefined;
+    await this.run(['commit', '-q', '-m', message]);
+    return this.head();
+  }
+
+  async head(): Promise<string | undefined> {
+    const r = await this.run(['rev-parse', '--short', 'HEAD'], true);
+    return r.code === 0 ? r.stdout.trim() : undefined;
+  }
+
+  /** Paths changed relative to HEAD (tracked and untracked, respecting .gitignore). */
+  async changedPaths(): Promise<string[]> {
+    const r = await this.run(['status', '--porcelain', '-uall', '-z']);
+    const out: string[] = [];
+    const parts = r.stdout.split('\0').filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+      const entry = parts[i];
+      const code = entry.slice(0, 2);
+      out.push(entry.slice(3));
+      if (code.startsWith('R') || code.startsWith('C')) i++; // skip rename source
+    }
+    return out;
+  }
+
+  /** Discards changes to the given paths: tracked files are restored, untracked files removed. */
+  async revert(paths: string[]) {
+    if (!paths.length) return;
+    const tracked = await this.run(['ls-files', '-z', '--', ...paths]);
+    const trackedSet = new Set(tracked.stdout.split('\0').filter(Boolean));
+    const restore = paths.filter(p => trackedSet.has(p));
+    const remove = paths.filter(p => !trackedSet.has(p));
+    if (restore.length) await this.run(['checkout', 'HEAD', '--', ...restore]);
+    if (remove.length) await this.run(['clean', '-f', '-q', '--', ...remove]);
+  }
+
+  async diff(paths: string[] = []): Promise<string> {
+    await this.run(['add', '-A', '--', ...(paths.length ? paths : ['.'])]);
+    const r = await this.run(['diff', '--cached', '--', ...paths]);
+    await this.run(['reset', '-q', '--', ...(paths.length ? paths : ['.'])], true);
+    return r.stdout;
+  }
+
+  async lsFiles(): Promise<string[]> {
+    const r = await this.run(['ls-files']);
+    return r.stdout.split(/\r?\n/).filter(Boolean);
+  }
+
+  async rm(paths: string[]) {
+    if (paths.length) await this.run(['rm', '-q', '-f', '--', ...paths], true);
+  }
+}
