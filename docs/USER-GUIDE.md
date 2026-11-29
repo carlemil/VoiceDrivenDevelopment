@@ -44,24 +44,24 @@ Then open <http://127.0.0.1:4801> in your browser.
 
 To stop everything, press **Ctrl+C** in the window running `npm run dev`. The prototype servers are stopped together with the host.
 
-**Auto-restart** (the switch in the top bar, on by default) picks up new versions of the host's own code: when files under `server/src` or `shared/src` change, the host restarts itself as soon as no project is in the middle of a step, and the page reconnects on its own. Nothing is lost, because every project's log is on disk. With the switch off, a **Restart host** button appears instead when a new version is waiting. Changes to the UI (`web/src`) always load immediately and need no restart.
+**Auto-restart** (a switch in the cogwheel **Settings** menu at the top right, on by default) picks up new versions of the host's own code: when files under `server/src` or `shared/src` change, the host restarts itself as soon as no project is in the middle of a step, and the page reconnects on its own. Nothing is lost, because every project's log is on disk. With the switch off, a **Restart host** button appears instead when a new version is waiting. Changes to the UI (`web/src`) always load immediately and need no restart.
 
 ## 4. Your first project
 
 1. Press **Create project**, type a short name into the dialog (lowercase letters, digits and dashes, for example `todo`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository.
-2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The status pill at the top right says **Ready** when it is done.
+2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The bar at the top says **Ready — describe what to build or change next.** when it is done.
 3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter).
 
 A good first message says what the software should do, not how: *"A todo list where I can add items and they survive a restart."*
 
 What happens next:
 
-- The **activity bar** under the top bar always says what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*). The step pills above the prototype show where the round is: You describe → Build → You check claims → Write tests → Run tests. Exactly one pill is lit at a time: blue and pulsing while the agent works on it, amber when it is your turn, red when that step failed. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
+- The **top bar** always says, in the middle, what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*). The step pills above the prototype show where the round is: You describe → Build → You check claims → Write tests → Run tests. Exactly one pill is lit at a time: blue and pulsing while the agent works on it, amber when it is your turn, red when that step failed. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
 - The **Builder log** (bottom left) shows every step in detail: files the builder reads and writes, compile checks, test runs. It is folded by default; click its heading to open it, and the page remembers your choice.
 - The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
 - The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.
 - The builder's summary appears in **Conversation**, and its claims appear under **Claims**.
-- **Arrange the layout to taste.** Drag the thin bars between the three columns to change their widths, and drag the small handle under any panel to change its height (the arrow keys work too once a handle has focus). Double-click a bar or handle to go back to the automatic size. Sizes are remembered in this browser.
+- **Arrange the layout to taste.** Drag the thin bars between the three columns to change their widths, and drag the small handle under any panel to change its height (the arrow keys work too once a handle has focus). Double-click a bar or handle to go back to the automatic size. To move a panel, hover it and drag the small dotted grip on its top edge to another place, in any column; a blue line shows where it will land. With the grip focused, the arrow keys move it too (up and down within the column, left and right to the next column). Sizes and positions are remembered in this browser; **Reset layout** in the cogwheel **Settings** menu at the top right puts everything back.
 
 ## 5. When it asks you questions
 
@@ -76,7 +76,7 @@ After each build the **Claims** panel lists what the builder says it built, one 
 - **Mark works** — it does what the claim says.
 - **Mark fails** — it does not. You must say what went wrong; this comment is the most valuable input you can give, because it goes straight into the next build as a rejection the builder must not repeat.
 - **Skip** — you cannot or do not want to check it now. Give a short reason.
-- **Deprecated by new information in chat** (below the other buttons) — something you said in the conversation since this build makes the claim obsolete, so checking it is pointless. No reason is needed; your message is the reason. The claim gets no test, and the next build is told not to keep that behaviour, but to follow what you said instead.
+- **Outdated by my messages** (below the other buttons) — something you said in the conversation since this build makes the claim obsolete, so checking it is pointless. No reason is needed; your message is the reason. The claim gets no test, and the next build is told not to keep that behaviour, but to follow what you said instead.
 
 After you choose, the card stays where it is for a moment showing its new state, then moves down to the checked claims, and the cards below it slide up.
 
@@ -110,7 +110,7 @@ git -C .projects\todo log --oneline
 
 ## 9. Changing your mind
 
-Just say what you want instead: *"Todos should be added at the top, not the bottom."* When the builder changes a behaviour you already confirmed, it has to declare that the new claim replaces the old one. The new claim's card then says in plain words which earlier behaviour it replaces; open **Details** at the bottom of that note to see the claim ids and which test files will be removed. The old test is only removed when you mark the new claim **Works**. If you mark it **Fails** or **Skip**, the old behaviour stands and its test stays.
+Just say what you want instead: *"Todos should be added at the top, not the bottom."* When the builder changes a behaviour you already confirmed, it has to declare that the new claim replaces the old one. The new claim's card then says in plain words which earlier behaviour it replaces; open **Details** at the bottom of that note to see the claim ids and which test files will be removed. The note under the **Claims** heading sums up what your verdict does; click its chevron to fold it once you know it. The old test is only removed when you mark the new claim **Works**. If you mark it **Fails** or **Skip**, the old behaviour stands and its test stays.
 
 If the builder changes a confirmed behaviour without declaring it, the old test fails, and the next build is told it caused a regression.
 

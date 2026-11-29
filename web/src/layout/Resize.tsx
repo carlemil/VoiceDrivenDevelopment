@@ -18,6 +18,14 @@ function save(key: string, value: unknown) {
   } catch { /* storage unavailable: sizes just are not remembered */ }
 }
 
+/** Forgets every remembered size and panel position, then reloads so all panels pick up their defaults. */
+export function resetLayout() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('tdd.layout.')) localStorage.removeItem(key);
+  } catch { /* storage unavailable: nothing was remembered */ }
+  location.reload();
+}
+
 /** State that survives reloads, per browser. */
 export function usePersisted<T>(key: string, fallback: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => load(key, fallback));
@@ -117,11 +125,21 @@ export function ColumnSplitter({ index, sizes, setSizes, reset, label }: {
 
 const MIN_PANE_PX = 60;
 
+/** How a pane can be moved: dragged by its grip, or with the arrow keys while the grip has focus. */
+export interface PaneMove {
+  onDragStart: (id: string) => void;
+  onDragEnd: () => void;
+  /** Arrow key on the grip: up/down within the column, left/right to the neighbouring column. */
+  onKey: (id: string, key: 'up' | 'down' | 'left' | 'right') => void;
+}
+
+const ARROWS: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+
 /**
- * Wraps one panel and puts a drag handle under it that sets the panel's height.
+ * Wraps one panel: a grip on top to drag it somewhere else, and a handle under it that sets its height.
  * `grow` panels fill the free space of their column until you give them a height.
  */
-export function Pane({ id, grow, children, label }: { id: string; grow?: boolean; children: ReactNode; label: string }) {
+export function Pane({ id, grow, children, label, move }: { id: string; grow?: boolean; children: ReactNode; label: string; move?: PaneMove }) {
   const [height, setHeight] = usePersisted<number | undefined>(`tdd.layout.pane.${id}`, undefined);
   const box = useRef<HTMLDivElement>(null);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -138,6 +156,29 @@ export function Pane({ id, grow, children, label }: { id: string; grow?: boolean
   const cls = ['pane', grow && 'pane-grow', height !== undefined && 'pane-sized'].filter(Boolean).join(' ');
   return (
     <div className={cls} data-pane={id}>
+      {move && (
+        <div
+          className="pane-grip"
+          role="button"
+          aria-label={`Move ${label}`}
+          aria-roledescription="drag handle"
+          tabIndex={0}
+          title="Drag to move this panel (or use the arrow keys)."
+          draggable
+          onDragStart={e => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/x-tdd-pane', id);
+            const pane = e.currentTarget.parentElement;
+            if (pane) e.dataTransfer.setDragImage(pane, Math.min(pane.offsetWidth / 2, 120), 12);
+            move.onDragStart(id);
+          }}
+          onDragEnd={move.onDragEnd}
+          onKeyDown={e => {
+            const k = ARROWS[e.key];
+            if (k) { e.preventDefault(); move.onKey(id, k); }
+          }}
+        />
+      )}
       <div ref={box} className="pane-body" style={height !== undefined ? { height } : undefined}>{children}</div>
       <div
         className="pane-handle"

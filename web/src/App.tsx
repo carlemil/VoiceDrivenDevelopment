@@ -10,8 +10,15 @@ import { Decisions } from './panels/Decisions.tsx';
 import { ApiLog } from './panels/ApiLog.tsx';
 import { BuilderLog } from './panels/BuilderLog.tsx';
 import { ActivityBar, RoundSteps } from './panels/ActivityBar.tsx';
-import { HostControl } from './panels/HostControl.tsx';
-import { ColumnSplitter, Pane, useColumns } from './layout/Resize.tsx';
+import { HostNotice, SettingsMenu } from './panels/HostControl.tsx';
+import { ColumnSplitter, useColumns } from './layout/Resize.tsx';
+import { PanelColumn, usePanelLayout, type PanelDef, type PanelLayout } from './layout/Panels.tsx';
+
+const DEFAULT_LAYOUT: PanelLayout = {
+  left: ['conversation', 'questions', 'composer', 'builder-log'],
+  middle: ['prototype'],
+  right: ['repair', 'claims', 'tests', 'decisions', 'api-log'],
+};
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: 'Ready',
@@ -86,6 +93,7 @@ export default function App() {
   const [apiFilter, setApiFilter] = useState<(ApiLogFilter & { label: string }) | undefined>();
   const s = host.state;
   const cols = useColumns();
+  const panels = usePanelLayout(DEFAULT_LAYOUT);
 
   useEffect(() => setApiFilter(undefined), [project]);
 
@@ -95,28 +103,57 @@ export default function App() {
     document.querySelector('.api-log')?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const defs: Record<string, PanelDef> = s ? {
+    conversation: { label: 'Conversation', grow: true, render: () => <Transcript state={s} /> },
+    questions: {
+      label: 'Builder questions',
+      render: () => s.pendingQuestions.length > 0 ? <Questions project={s.name} questions={s.pendingQuestions} /> : null,
+    },
+    composer: {
+      label: 'Message box',
+      render: () => (
+        <TextChannel
+          onSubmit={async (text, channel) => { await post(`/api/projects/${s.name}/utterance`, { text, channel }); }}
+          hint={s.phase === 'verifying' ? 'Your message will be built after every claim has a verdict.'
+            : BUSY.includes(s.phase) ? 'Your message will be built when the current step finishes.' : undefined}
+        />
+      ),
+    },
+    'builder-log': { label: 'Builder log', render: () => <BuilderLog lines={host.progress} /> },
+    prototype: { label: 'Prototype', grow: true, render: () => <PrototypeFrame state={s} reloadToken={host.reloadToken} onReload={host.reload} /> },
+    repair: { label: 'Repair review', render: () => s.pendingRepair ? <RepairReview state={s} /> : null },
+    claims: { label: 'Claims', render: () => <Claims state={s} onShowApi={showApi} /> },
+    tests: { label: 'Tests', render: () => <Tests state={s} /> },
+    decisions: { label: 'Decisions', render: () => <Decisions state={s} /> },
+    'api-log': { label: 'API log', render: () => <ApiLog entries={host.apiLog} filter={apiFilter} onClearFilter={() => setApiFilter(undefined)} /> },
+  } : {};
+
   return (
     <div className="app">
       <header className="topbar">
-        <h1>TalkDrivenDevelopment</h1>
-        <label className="picker">
-          Project
-          <select aria-label="Project" value={project ?? ''} onChange={e => setProject(e.target.value)}>
-            <option value="" disabled>Choose…</option>
-            {host.projects.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-          </select>
-        </label>
-        <NewProject onCreated={setProject} />
-        <span className="spacer" />
-        {s && (
-          <span className={`phase phase-${s.phase}`} role="status" aria-label="Phase">
-            {BUSY.includes(s.phase) && <span className="spinner" aria-hidden="true" />}
-            {PHASE_LABEL[s.phase]}{s.phaseDetail ? ` — ${s.phaseDetail}` : ''}
-            {s.queuedUtterances > 0 && !BUSY.includes(s.phase) && s.phase !== 'idle' ? ` · ${s.queuedUtterances} queued` : ''}
-          </span>
-        )}
-        <HostControl host={host.host} connected={host.connected} />
-        {!host.connected && !host.host?.pendingRestart && <span className="phase phase-error">Host disconnected</span>}
+        <div className="topbar-start">
+          <h1>TalkDrivenDevelopment</h1>
+          <label className="picker">
+            Project
+            <select aria-label="Project" value={project ?? ''} onChange={e => setProject(e.target.value)}>
+              <option value="" disabled>Choose…</option>
+              {host.projects.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+            </select>
+          </label>
+          <NewProject onCreated={setProject} />
+        </div>
+        {project && s ? <ActivityBar state={s} progress={host.progress} /> : <span className="spacer" />}
+        <div className="topbar-end">
+          {s && (
+            // Read by screen readers and the smoke test; the round steps and activity show the same visually.
+            <span className="sr-only" role="status" aria-label="Phase">
+              {PHASE_LABEL[s.phase]}{s.phaseDetail ? ` — ${s.phaseDetail}` : ''}
+            </span>
+          )}
+          <HostNotice host={host.host} connected={host.connected} />
+          {!host.connected && !host.host?.pendingRestart && <span className="phase phase-error">Host disconnected</span>}
+          <SettingsMenu host={host.host} connected={host.connected} layout={!!(project && s)} />
+        </div>
       </header>
 
       {!project && (
@@ -136,35 +173,12 @@ export default function App() {
               <button type="button" onClick={() => post(`/api/projects/${s.name}/retry`).catch(() => {})}>Retry</button>
             </div>
           )}
-          <ActivityBar state={s} progress={host.progress} />
           <main className="columns" style={cols.style}>
-            <div className="col left">
-              <Pane id="conversation" label="Conversation" grow><Transcript state={s} /></Pane>
-              {s.pendingQuestions.length > 0 && (
-                <Pane id="questions" label="Builder questions"><Questions project={s.name} questions={s.pendingQuestions} /></Pane>
-              )}
-              <TextChannel
-                onSubmit={async (text, channel) => { await post(`/api/projects/${s.name}/utterance`, { text, channel }); }}
-                hint={s.phase === 'verifying' ? 'Your message will be built after every claim has a verdict.'
-                  : BUSY.includes(s.phase) ? 'Your message will be built when the current step finishes.' : undefined}
-              />
-              <Pane id="builder-log" label="Builder log"><BuilderLog lines={host.progress} /></Pane>
-            </div>
+            <PanelColumn col="left" defs={defs} state={panels} />
             <ColumnSplitter index={0} {...cols} label="Resize the left and middle columns" />
-            <div className="col middle">
-              <RoundSteps phase={s.phase} failedPhase={s.failedPhase} />
-              <Pane id="prototype" label="Prototype" grow>
-                <PrototypeFrame state={s} reloadToken={host.reloadToken} onReload={host.reload} />
-              </Pane>
-            </div>
+            <PanelColumn col="middle" defs={defs} state={panels} top={<RoundSteps phase={s.phase} failedPhase={s.failedPhase} />} />
             <ColumnSplitter index={1} {...cols} label="Resize the middle and right columns" />
-            <div className="col right">
-              {s.pendingRepair && <Pane id="repair" label="Repair review"><RepairReview state={s} /></Pane>}
-              <Pane id="claims" label="Claims"><Claims state={s} onShowApi={showApi} /></Pane>
-              <Pane id="tests" label="Tests"><Tests state={s} /></Pane>
-              <Pane id="decisions" label="Decisions"><Decisions state={s} /></Pane>
-              <Pane id="api-log" label="API log"><ApiLog entries={host.apiLog} filter={apiFilter} onClearFilter={() => setApiFilter(undefined)} /></Pane>
-            </div>
+            <PanelColumn col="right" defs={defs} state={panels} />
           </main>
         </>
       )}

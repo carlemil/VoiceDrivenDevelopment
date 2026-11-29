@@ -25,7 +25,6 @@ const EVIDENCE_LABEL: Record<Claim['evidence'], string> = {
 function Replaces({ claim, all }: { claim: Claim; all: Record<string, Claim> }) {
   const old = claim.supersedes.map(id => ({ id, claim: all[id] }));
   const texts = old.map(o => o.claim?.text ?? 'something you confirmed earlier');
-  const tested = old.filter(o => o.claim?.testFiles.length);
   return (
     <div className="supersedes" role="note" aria-label={`Replaces earlier behaviour ${claim.id}`}>
       {texts.length === 1 ? (
@@ -36,9 +35,6 @@ function Replaces({ claim, all }: { claim: Claim; all: Record<string, Claim> }) 
           <ul>{texts.map((t, i) => <li key={i}>{t}</li>)}</ul>
         </>
       )}
-      <p className="supersedes-outcome">
-        If it works, the new behaviour takes over{tested.length ? ' and the old check is retired' : ''}. If it fails, the old behaviour stays.
-      </p>
       <details className="supersedes-details">
         <summary>Details <span className="chevron" aria-hidden="true" /></summary>
         <ul>
@@ -95,9 +91,9 @@ function ClaimCard({ project, claim, all, onShowApi }: { project: string; claim:
           <button type="button" onClick={() => setMode('skipped')} aria-pressed={mode === 'skipped'}>Skip {claim.id}</button>
         </div>
         <div className="verdicts verdicts-secondary">
-          <button type="button" aria-label={`Deprecated by new information in chat ${claim.id}`}
-            title="Your later messages in the chat make this claim obsolete. It gets no test and the builder will not preserve it."
-            onClick={() => send('deprecated')}>Deprecated by new information in chat</button>
+          <button type="button" aria-label={`Outdated by my messages ${claim.id}`}
+            title="Something you said in the chat since this build makes this claim obsolete. It gets no test and the builder will not keep it."
+            onClick={() => send('deprecated')}>Outdated by my messages</button>
         </div>
         {mode && (
           <form className="verdict-form" onSubmit={e => { e.preventDefault(); void send(mode); }}>
@@ -196,13 +192,23 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
   const open = claims.filter(c => c.status === 'proposed' || leaving.has(c.id));
   const done = claims.filter(c => c.status !== 'proposed' && !leaving.has(c.id)).reverse();
   const toCheck = claims.filter(c => c.status === 'proposed').length;
+  // The gate note starts open; once folded it stays folded in this browser.
+  const [gateOpen, setGateOpen] = useState(() => { try { return localStorage.getItem('tdd.claims.gateOpen') !== '0'; } catch { return true; } });
+  const toggleGate = (next: boolean) => {
+    setGateOpen(next);
+    try { localStorage.setItem('tdd.claims.gateOpen', next ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
   return (
     <section className="panel claims" aria-label="Claims" ref={root}>
       <h2>Claims {toCheck > 0 && <span className="count">{toCheck} to check</span>}</h2>
       {open.length > 0 && (
-        <div className="gate" role="status">
-          Check every claim before the next build. Messages you send now are queued, not lost.
-        </div>
+        <details className="gate" open={gateOpen} onToggle={e => toggleGate(e.currentTarget.open)}>
+          <summary role="status">Check every claim before the next build. <span className="chevron" aria-hidden="true" /></summary>
+          <p>Messages you send now are queued, not lost.</p>
+          {open.some(c => c.supersedes.length > 0) && (
+            <p>When a claim replaces something: if it works, the new behaviour takes over and the old test is retired; if it fails, the old behaviour stays.</p>
+          )}
+        </details>
       )}
       {open.length > 0 && (
         <ul className="claim-list" aria-label="Claims to check">
