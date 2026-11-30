@@ -12,7 +12,7 @@ import { renderDecisions } from './decisions.ts';
 import { ApiLogStore, parseApiLine } from '../runtime/apiLog.ts';
 import { StackInstance } from '../runtime/instance.ts';
 import { allocatePorts } from '../runtime/ports.ts';
-import { orchestratorFor } from '../pipeline/orchestrator.ts';
+import { busyProjectNames, forgetOrchestrator, orchestratorFor } from '../pipeline/orchestrator.ts';
 import { missingTools, refreshPath } from '../stack/validate.ts';
 import { DEFAULT_PRESET, fill, loadPreset, loadStack, prepare, presetIds, templateFor } from '../stack/manifest.ts';
 
@@ -463,6 +463,38 @@ class ProjectRegistry {
     this.broadcastList();
     orchestratorFor(p);
     return p;
+  }
+
+  /**
+   * Deletes a project by moving its folder to `.projects/.deleted/<name>-<time>`, so it can be moved back.
+   * Refused while the project is in the middle of a step. Returns where the folder went.
+   */
+  async remove(name: string): Promise<string> {
+    if (!NAME_RE.test(name)) throw Object.assign(new Error('invalid project name'), { statusCode: 400 });
+    const dir = path.join(config.projectsDir, name);
+    if (!fs.existsSync(dir)) throw Object.assign(new Error(`no project named ${name}`), { statusCode: 404 });
+    const p = this.map.get(name);
+    if (busyProjectNames().includes(name)) {
+      throw Object.assign(new Error(`${name} is in the middle of a step; wait for it to finish`), { statusCode: 409 });
+    }
+    if (p) {
+      await Promise.allSettled([p.ready, p.started]);
+      await p.stopLive();
+      forgetOrchestrator(name);
+      this.map.delete(name);
+    }
+    const trash = path.join(config.projectsDir, '.deleted');
+    fs.mkdirSync(trash, { recursive: true });
+    const to = path.join(trash, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    // Windows can hold a file open for a moment after its process exits
+    for (let attempt = 0; ; attempt++) {
+      try { fs.renameSync(dir, to); break; } catch (err) {
+        if (attempt >= 9) throw err;
+        await new Promise(r => setTimeout(r, 300));
+      }
+    }
+    this.broadcastList();
+    return to;
   }
 
   async stopAll() {

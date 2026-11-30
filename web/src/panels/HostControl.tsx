@@ -42,9 +42,11 @@ export interface ProjectMenu {
   onOpen: (name: string) => void;
   /** Opens the New project dialog, which lives outside the menu so closing the menu doesn't hide it. */
   onCreate: () => void;
+  /** Deletes the current project, after asking. */
+  onDelete: () => void;
 }
 
-export interface MenuAction { label: string; onClick?: () => void; href?: string; disabled?: boolean }
+export interface MenuAction { label: string; onClick: () => void; disabled?: boolean }
 
 /**
  * The cogwheel menu: switch or create a project, the prototype's actions (reload, restart, open in a tab),
@@ -79,10 +81,9 @@ export function SettingsMenu({ host, connected, layout, projects, actions = [] }
           </select>
         </label>
         <button type="button" onClick={() => { closeMenu(); projects.onCreate(); }}>Create project</button>
+        {projects.current && <button type="button" className="danger" onClick={() => { closeMenu(); projects.onDelete(); }}>Delete project…</button>}
         {actions.length > 0 && <hr />}
-        {actions.map(a => a.href
-          ? <a key={a.label} className="menu-link" href={a.href} target="_blank" rel="noreferrer" onClick={closeMenu}>{a.label}</a>
-          : <button key={a.label} type="button" disabled={a.disabled} onClick={() => { closeMenu(); a.onClick?.(); }}>{a.label}</button>)}
+        {actions.map(a => <button key={a.label} type="button" disabled={a.disabled} onClick={() => { closeMenu(); a.onClick(); }}>{a.label}</button>)}
         {(host?.canRestart || layout) && <hr />}
         {host?.canRestart && (
           <label className="toggle" title="Restart the host automatically whenever its code changes, as soon as no project is in the middle of a step.">

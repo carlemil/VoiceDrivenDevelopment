@@ -49,12 +49,13 @@ export function usePrototypeControls(state: ProjectState | undefined): Prototype
 /** The Settings menu's prototype actions: reload, restart and open in its own tab. */
 export function prototypeMenuItems(c: PrototypeControls, onReload: () => void, hasStack: boolean) {
   if (!hasStack) return [];
-  const items: { label: string; onClick?: () => void; href?: string; disabled?: boolean }[] = [];
+  const items: { label: string; onClick: () => void; disabled?: boolean }[] = [];
   if (c.kind === 'url') items.push({ label: 'Reload prototype', onClick: onReload, disabled: !c.url });
   if (c.restartLabel) {
     items.push({ label: `Restart ${c.restartLabel}`, onClick: () => { void c.call('restart-api', `Restarting the ${c.restartLabel}…`); }, disabled: (c.kind === 'url' && !c.url) || Boolean(c.busy) });
   }
-  if (c.url) items.push({ label: 'Open in tab', href: c.url });
+  const url = c.url;
+  if (url) items.push({ label: 'Open in tab', onClick: () => { window.open(url, '_blank', 'noreferrer'); } });
   return items;
 }
 
