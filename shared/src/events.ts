@@ -37,7 +37,8 @@ export type ServerPorts = Record<string, number>;
 export interface MissingTool { cmd: string; why: string; install?: { cmd: string; args: string[] } }
 
 export type EventBody =
-  | { type: 'project_created'; name: string; template: string }
+  /** `importedFrom`: the GitHub address or folder an imported project's code came from. */
+  | { type: 'project_created'; name: string; template: string; importedFrom?: string }
   | { type: 'utterance'; channel: 'text' | 'voice'; text: string }
   | { type: 'question'; runId: string; questions: Question[] }
   | { type: 'answer'; questionId: string; question: string; text: string }

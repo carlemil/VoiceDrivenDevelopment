@@ -62,9 +62,13 @@ export function StackCard({ state }: { state: ProjectState }) {
   if (!prop) {
     return (
       <div className="placeholder stack-wait">
-        {state.phase === 'setting_up'
-          ? <p>The builder is choosing a tech stack and writing the skeleton…</p>
-          : <p>Say what you want to build. The builder proposes a tech stack, and nothing runs until you approve it.</p>}
+        {state.importedFrom
+          ? (state.phase === 'setting_up'
+            ? <p>The builder is reading the imported code to work out its stack…</p>
+            : <p>The code from <code>{state.importedFrom}</code> is here. Say what you want to do with it: the builder first works out the stack it already uses, and nothing runs until you approve it.</p>)
+          : state.phase === 'setting_up'
+            ? <p>The builder is choosing a tech stack and writing the skeleton…</p>
+            : <p>Say what you want to build. The builder proposes a tech stack, and nothing runs until you approve it.</p>}
       </div>
     );
   }

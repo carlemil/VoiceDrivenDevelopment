@@ -10,7 +10,10 @@ export async function post<T = unknown>(path: string, body: unknown = {}): Promi
 
 export async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
+  }
   return (await res.json()) as T;
 }
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { restartableProcess, testPortKey, type Actor, type EventBody, type LogEvent, type OutputLine, type Phase, type PreviewInfo, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest } from '@tdd/shared';
+import { restartableProcess, testPortKey, type Actor, type EventBody, type LogEvent, type OutputLine, type Phase, type PreviewInfo, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest, type ImportSourceInfo } from '@tdd/shared';
 import { config } from '../config.ts';
 import { hub } from '../ws.ts';
 import { exec } from '../util/proc.ts';
@@ -13,6 +13,7 @@ import { ApiLogStore, parseApiLine } from '../runtime/apiLog.ts';
 import { StackInstance } from '../runtime/instance.ts';
 import { allocatePorts } from '../runtime/ports.ts';
 import { busyProjectNames, forgetOrchestrator, orchestratorFor } from '../pipeline/orchestrator.ts';
+import { classifySource, describeSource, suggestName } from './importSource.ts';
 import { missingTools, refreshPath } from '../stack/validate.ts';
 import { DEFAULT_PRESET, fill, loadPreset, loadStack, prepare, presetIds, templateFor } from '../stack/manifest.ts';
 
@@ -44,6 +45,45 @@ The user message of every run carries the authoritative decisions and the task. 
 from the code. You cannot run commands. Write only the files your current step allows; other edits are reverted.
 `;
 const BASE_IGNORE = ['.data/', '.tmp/', 'tdd/'];
+
+/** Folders an import from a plain folder leaves behind: other repositories and installed packages anywhere, the host's own folders at the top. */
+const COPY_SKIP_ANYWHERE = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__']);
+const COPY_SKIP_TOP = new Set(['tdd', '.data', '.tmp']);
+
+/** Copies a folder for Import project, without symlinks or the folders above. The source is only read. */
+async function copyFolder(from: string, to: string) {
+  await fs.promises.cp(from, to, {
+    recursive: true,
+    errorOnExist: true,
+    filter: async (src) => {
+      const rel = path.relative(from, src);
+      if (!rel) return true;
+      const parts = rel.split(path.sep);
+      if (parts.some(x => COPY_SKIP_ANYWHERE.has(x)) || COPY_SKIP_TOP.has(parts[0])) return false;
+      return !(await fs.promises.lstat(src)).isSymbolicLink();
+    },
+  });
+}
+
+/**
+ * Puts the host's files around imported code without losing the project's own:
+ * - a stack.json becomes stack.imported.json, since only a stack you approve may be stack.json (the builder sees
+ *   it as a hint);
+ * - CLAUDE.md gets the host's conventions first, with the project's own notes kept below them;
+ * - .gitignore keeps its lines and gains the host's folders.
+ */
+function adoptHostFiles(dir: string) {
+  const stack = path.join(dir, 'stack.json');
+  if (fs.existsSync(stack)) fs.renameSync(stack, path.join(dir, 'stack.imported.json'));
+  const claude = path.join(dir, 'CLAUDE.md');
+  const own = fs.existsSync(claude) ? fs.readFileSync(claude, 'utf8').trim() : '';
+  fs.writeFileSync(claude, own ? `${AUTO_CLAUDE_MD}\n## The project's own notes (from before the import)\n\n${own}\n` : AUTO_CLAUDE_MD);
+  const gi = path.join(dir, '.gitignore');
+  const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
+  const lines = have.split(/\r?\n/).map(l => l.trim());
+  const add = BASE_IGNORE.filter(g => !lines.includes(g) && !lines.includes(g.replace(/\/$/, '')) && !lines.includes(`/${g}`));
+  if (add.length) fs.writeFileSync(gi, `${have}${have && !have.endsWith('\n') ? '\n' : ''}${add.join('\n')}\n`);
+}
 const OUTPUT_KEEP = 500;
 
 /** One project under .projects/<name>. Owns its log, git repo and live prototype instance. */
@@ -441,6 +481,54 @@ class ProjectRegistry {
       .then(() => { p.setPhase('starting', 'Starting the prototype'); return p.startLive(); })
       .then(() => p.setPhase('idle'))
       .catch(err => p.fail(err instanceof Error ? err.message : String(err)));
+    orchestratorFor(p);
+    return p;
+  }
+
+  /** What an import from `raw` would do, without doing it (the dialog shows it as you type). */
+  checkImport(raw: string): ImportSourceInfo {
+    return describeSource(classifySource(raw, this.importForbidden()));
+  }
+
+  private importForbidden() {
+    return [config.projectsDir, config.hostRoot];
+  }
+
+  /**
+   * A project from existing code: a repository on the web or on this computer is cloned (with its history; the
+   * original is never changed), any other folder is copied. The host adds its own files around the code, and the
+   * builder then proposes a stack that fits it, from your first message, for you to approve.
+   */
+  async importProject(rawName: string, rawSource: string): Promise<Project> {
+    const src = classifySource(rawSource, this.importForbidden());
+    const name = rawName.trim() || suggestName(src);
+    if (!NAME_RE.test(name)) throw Object.assign(new Error(NAME_RULE), { statusCode: 400 });
+    const dir = path.join(config.projectsDir, name);
+    if (fs.existsSync(dir)) throw Object.assign(new Error(`${name} already exists`), { statusCode: 409 });
+    const from = src.kind === 'remote' ? src.url : src.dir;
+    const git = new Git(dir);
+    try {
+      if (src.kind === 'folder') {
+        await copyFolder(src.dir, dir);
+        await git.init();
+      } else {
+        await Git.clone(from, dir, config.projectsDir);
+        await git.configure();
+      }
+      adoptHostFiles(dir);
+      // anything under the host's own folders that the source tracked is not the project's any more
+      await git.untrack(['tdd', '.data', '.tmp']);
+    } catch (err) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw err;
+    }
+    const p = new Project(name);
+    this.map.set(name, p);
+    p.append({ type: 'project_created', name, template: AUTO_STACK, importedFrom: from });
+    // withStack: an imported stack.json was renamed, and that removal has to reach HEAD (see adoptHostFiles)
+    await p.git.commitAll(`iter-0: import from ${from}`, { withStack: true });
+    p.setPhase('idle');
+    this.broadcastList();
     orchestratorFor(p);
     return p;
   }

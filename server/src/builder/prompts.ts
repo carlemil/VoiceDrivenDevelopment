@@ -151,9 +151,37 @@ export function testRepairPrompt(i: TestRepairInput): string {
 export interface SetupPromptInput {
   project: string;
   messages: string[];
+  /** Set for an imported project: where its existing code came from. */
+  importedFrom?: string;
 }
 
 export function setupPrompt(i: SetupPromptInput): string {
+  if (i.importedFrom) {
+    return [
+      `# Imported project ${i.project}: describe the stack it already uses`,
+      '',
+      `The code in this folder was imported from ${i.importedFrom}. It is the user's existing program; keep it.`,
+      '',
+      block('What the user said', i.messages.map(s => `- ${s.replace(/\n/g, '\n  ')}`).join('\n')),
+      block('Task', [
+        'Read the project first (its README, build files and source layout). Work out the stack it already uses:',
+        'the language, how its dependencies are installed, how it is checked or compiled, how it starts and what the user',
+        'sees. Propose a manifest for exactly that stack; do not switch to another one unless the user asks.',
+        '',
+        '- Do not rewrite, move or restyle the existing program. Add only what the host needs: the contract file, a test',
+        '  harness in a folder of its own, a minimal test hook in the program if nothing else can reach it, and one',
+        '  trivial passing test.',
+        '- `paths.app` must cover the existing source so later builds can change it.',
+        '- Put the host\'s tests in a folder of their own, and keep the project\'s existing tests out of `test.files` and',
+        '  `paths.tests`: they do not start with a [C-xxxx] claim id. Leave them where they are.',
+        '- `install.steps` install what the project already declares (its package.json, requirements.txt, Cargo.toml …).',
+        '- If there is a stack.imported.json, it is a manifest from an earlier host: use it as a hint only.',
+        '',
+        'Then return the structured answer with the manifest. Do not build new features yet: after the user approves',
+        'the stack, the next run does what they asked for.',
+      ].join('\n')),
+    ].join('\n');
+  }
   return [
     `# New project ${i.project}: choose the stack`,
     '',

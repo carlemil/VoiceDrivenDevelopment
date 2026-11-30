@@ -78,6 +78,16 @@ app.post<{ Body: { name?: string; stack?: string } }>('/api/projects', async (re
   return p.state();
 });
 
+/** What Import project would do with this source (a GitHub address or a folder), and the name it suggests. */
+app.get<{ Querystring: { source?: string } }>('/api/import/check', async (req) => projects.checkImport(String(req.query.source ?? '')));
+
+/** A project from existing code: clones a repository (web or local) or copies a folder. */
+app.post<{ Body: { name?: string; source?: string } }>('/api/projects/import', async (req, reply) => {
+  const p = await projects.importProject(String(req.body?.name ?? ''), String(req.body?.source ?? ''));
+  reply.code(201);
+  return p.state();
+});
+
 /** Moves the project to .projects/.deleted (not erased). 409 while it is in the middle of a step. */
 app.post<{ Params: { name: string } }>('/api/projects/:name/delete', async (req) => ({ ok: true, movedTo: await projects.remove(req.params.name) }));
 

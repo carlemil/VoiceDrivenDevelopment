@@ -13,9 +13,29 @@ export class Git {
 
   async init() {
     await this.run(['init', '-b', 'main']);
+    await this.configure();
+  }
+
+  /** The host's commit identity and line endings, for a new repository or a clone. */
+  async configure() {
     await this.run(['config', 'user.name', 'VoiceDrivenDevelopment']);
     await this.run(['config', 'user.email', 'tdd@localhost']);
     await this.run(['config', 'core.autocrlf', 'false']);
+  }
+
+  /**
+   * Clones `source` (an https/ssh address or a local repository's folder) into `dir`. Submodules are left out,
+   * nothing is ever pushed back, and git never waits for a password prompt (private repositories need a stored
+   * credential). The ext:: transport, which runs a command, is off.
+   */
+  static async clone(source: string, dir: string, cwd: string) {
+    const r = await exec('git', [
+      '-c', 'protocol.ext.allow=never', 'clone', '--no-recurse-submodules', '--no-hardlinks', '--config', 'core.autocrlf=false', '--', source, dir,
+    ], { cwd, timeoutMs: 15 * 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } });
+    if (r.code !== 0 || r.timedOut) {
+      const why = r.timedOut ? 'it took longer than 15 minutes' : (r.stderr || r.stdout).trim().split(/\r?\n/).slice(-3).join(' ');
+      throw Object.assign(new Error(`Could not clone ${source}: ${why}`), { statusCode: 400 });
+    }
   }
 
   /**
@@ -76,6 +96,11 @@ export class Git {
   async lsFiles(): Promise<string[]> {
     const r = await this.run(['ls-files']);
     return r.stdout.split(/\r?\n/).filter(Boolean);
+  }
+
+  /** Stops tracking these paths (files or folders) and leaves the files where they are. */
+  async untrack(paths: string[]) {
+    if (paths.length) await this.run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...paths], true);
   }
 
   async rm(paths: string[]) {

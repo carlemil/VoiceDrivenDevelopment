@@ -19,6 +19,8 @@ A user starts a new project through a host program and describes what they want.
    - Command-line programs and libraries: stdin, stdout, exit code or the public API.
 3. A first, trivial test that passes, so the user can see the test command works.
 
+An **imported** project (the task says so) already has its program: there you describe the stack it uses, keep its code as it is and add only the contract file, the harness, a minimal test hook if one is needed and the trivial test.
+
 The host writes `stack.json`, `CLAUDE.md` and `.gitignore` itself; never write them. Never write into `tdd/`, `.git/`, `.data/` or `.tmp/`.
 
 ## The manifest (`manifest` in your answer)

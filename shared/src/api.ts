@@ -42,6 +42,17 @@ export interface PreviewInfo {
   running: boolean;
 }
 
+/** What Import project made of the source you typed (GET /api/import/check). */
+export interface ImportSourceInfo {
+  kind: 'remote' | 'repo' | 'folder';
+  /** The address or the full folder path. */
+  label: string;
+  /** "A repository to clone", "A folder, to copy" … */
+  description: string;
+  /** The project name it suggests. */
+  name: string;
+}
+
 export interface ProjectState {
   name: string;
   iteration: number;
@@ -61,6 +72,8 @@ export interface ProjectState {
   stackName?: string;
   /** Set for a project whose stack the builder chooses, until you approve one. */
   needsStack?: boolean;
+  /** Where an imported project's code came from (a GitHub address or a folder). */
+  importedFrom?: string;
   stackProposal?: StackProposal;
   preview?: PreviewInfo;
   lastError?: string;

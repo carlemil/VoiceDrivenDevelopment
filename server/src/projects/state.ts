@@ -123,6 +123,10 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
         break;
       case 'project_created':
         if (e.template === 'auto') s.needsStack = true;
+        if (e.importedFrom) {
+          s.importedFrom = e.importedFrom;
+          say(e, 'host', `Imported the code from ${e.importedFrom}.`);
+        }
         break;
       case 'stack_proposed':
         s.stackProposal = { runId: e.runId, hash: e.hash, summary: e.summary, manifest: e.manifest, missing: e.missing };

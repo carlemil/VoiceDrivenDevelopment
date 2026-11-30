@@ -385,7 +385,7 @@ export class Orchestrator {
       sessionArgs = { newSession: randomUUID() };
       const messages = this.sinceLastBuild(0, p.log.nextSeq - 1);
       if (opts.comment) messages.push(`User rejected an earlier stack proposal: ${opts.comment}`);
-      prompt = setupPrompt({ project: p.name, messages });
+      prompt = setupPrompt({ project: p.name, messages, importedFrom: p.state().importedFrom });
     }
     let run = await this.runStructured('setup', prompt, sessionArgs);
     await this.guard('setup', run.runId);

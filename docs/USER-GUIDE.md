@@ -48,11 +48,21 @@ To stop everything, press **Ctrl+C** in the window running `npm run dev`. The pr
 
 ## 4. Your first project
 
-1. Press **Create project** (on the start page, or later in the cogwheel **Settings** menu at the top right, which also has the **Project** list for switching between projects and **Delete project…**, which moves the open project's folder to `.projects/.deleted` so you can move it back), type a short name into the dialog (lowercase letters, digits, dashes, underscores and dots, for example `todo` or `godot_test`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository. It starts empty: from your first message the builder proposes a tech stack (a web app, a desktop program, a command-line tool, a game), and you approve or reject it on the **Proposed stack** card before anything runs.
+1. Press **Create project** (on the start page, or later in the cogwheel **Settings** menu at the top right, which also lists your **Projects** for switching between them and has **Import project…** and **Delete project…**, which moves the open project's folder to `.projects/.deleted` so you can move it back), type a short name into the dialog (lowercase letters, digits, dashes, underscores and dots, for example `todo` or `godot_test`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository. It starts empty: from your first message the builder proposes a tech stack (a web app, a desktop program, a command-line tool, a game), and you approve or reject it on the **Proposed stack** card before anything runs.
 2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The bar at the top says **Ready — describe what to build or change next.** when it is done.
 3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter). Or press the **microphone** button next to Send and say it: the words appear in the box as you speak. Press the microphone again to stop, fix anything it misheard, then press **Send**. Spoken messages are marked *spoken* in the conversation.
 
 A good first message says what the software should do, not how: *"A todo list where I can add items and they survive a restart."*
+
+### Importing code you already have
+
+**Import project…** (in the Settings menu, or on the start page) starts a project from existing code. Type where it is:
+
+- a GitHub address (`https://github.com/owner/repo`, `github.com/owner/repo` or just `owner/repo`), or another `https://` or `git@` address: it is cloned with its history. A private repository needs git to be signed in already (for example through Git Credential Manager);
+- the full path of a git repository on this computer: it is cloned too, so the original is never changed. Changes you have not committed there are not included;
+- the full path of any other folder: it is copied, without `node_modules`, `.venv` and other installed packages.
+
+The dialog says which of these it found and suggests a name. The host keeps the project's own `CLAUDE.md` and `.gitignore` and adds its lines to them; a `stack.json` the code brings is renamed `stack.imported.json`, because only a stack you approve runs. Then say what you want to do with the code: the builder first works out the stack it already uses (without rewriting the program) and shows it on the **Proposed stack** card, and nothing runs until you approve it.
 
 What happens next:
 

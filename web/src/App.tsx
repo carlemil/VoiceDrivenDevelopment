@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '@tdd/shared';
-import { post, useHost } from './api.ts';
+import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type ImportSourceInfo, type Phase } from '@tdd/shared';
+import { get, post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
 import { Questions, Transcript } from './panels/Transcript.tsx';
 import { PrototypeFrame, prototypeMenuItems, usePrototypeControls } from './panels/PrototypeFrame.tsx';
@@ -90,6 +90,83 @@ function NewProject({ onCreated, openRef }: { onCreated: (name: string) => void;
   );
 }
 
+/**
+ * The Import project dialog: a GitHub address or the full path of a folder. As you type, the host says what it
+ * will do (clone or copy) and suggests a name.
+ */
+function ImportProject({ onImported, openRef }: { onImported: (name: string) => void; openRef: RefObject<(() => void) | null> }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [source, setSource] = useState('');
+  const [name, setName] = useState('');
+  const [nameEdited, setNameEdited] = useState(false);
+  const [info, setInfo] = useState<ImportSourceInfo | undefined>();
+  const [checkError, setCheckError] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  openRef.current = () => {
+    setSource(''); setName(''); setNameEdited(false); setInfo(undefined); setCheckError(''); setError('');
+    dialog.current?.showModal();
+  };
+
+  useEffect(() => {
+    const s = source.trim();
+    if (!s) { setInfo(undefined); setCheckError(''); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      get<ImportSourceInfo>(`/api/import/check?source=${encodeURIComponent(s)}`)
+        .then(i => { if (!live) return; setInfo(i); setCheckError(''); if (!nameEdited) setName(i.name); })
+        .catch(err => { if (!live) return; setInfo(undefined); setCheckError(err instanceof Error ? err.message : String(err)); });
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [source, nameEdited]);
+
+  async function run(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      const st = await post<{ name: string }>('/api/projects/import', { name: name.trim(), source: source.trim() });
+      dialog.current?.close();
+      onImported(st.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="new-project-dialog" aria-labelledby="import-project-title" onClick={e => { if (e.target === dialog.current && !busy) dialog.current?.close(); }}>
+      <form onSubmit={run}>
+        <h2 id="import-project-title">Import project</h2>
+        <label>
+          From
+          <input autoFocus aria-label="Import from" placeholder="github.com/owner/repo or D:\code\my-app" value={source} onChange={e => setSource(e.target.value)} />
+        </label>
+        <p className="hint" role="status">
+          {checkError ? <span className="error-text">{checkError}</span>
+            : info ? <>{info.description}: <code>{info.label}</code></>
+            : 'A GitHub address (or owner/repo), another https or git@ address, or the full path of a folder on this computer.'}
+        </p>
+        <label>
+          Name
+          <input aria-label="Imported project name" placeholder="for example my-app" value={name} onChange={e => { setName(e.target.value.toLowerCase()); setNameEdited(true); }} />
+        </label>
+        <p className="hint">
+          A repository is cloned with its history and a folder is copied; the original is never changed.
+          {info?.kind === 'repo' && ' Changes you have not committed there are not included.'}
+          {info?.kind === 'remote' && ' A private repository needs git to be signed in already.'}
+          {' '}The builder then works out the stack the code uses, and nothing runs until you approve it.
+        </p>
+        {error && <p role="alert" className="error-text">{error}</p>}
+        <div className="dialog-buttons">
+          <button type="button" onClick={() => dialog.current?.close()} disabled={busy}>Cancel</button>
+          <button type="submit" className="primary" disabled={!info || !name.trim() || busy}>{busy ? 'Importing…' : 'Import'}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 export default function App() {
   const [project, setProject] = useHashProject();
   const host = useHost(project);
@@ -98,6 +175,7 @@ export default function App() {
   const cols = useColumns();
   const panels = usePanelLayout(DEFAULT_LAYOUT);
   const openNewProject = useRef<(() => void) | null>(null);
+  const openImport = useRef<(() => void) | null>(null);
   const proto = usePrototypeControls(s);
 
   useEffect(() => setApiFilter(undefined), [project]);
@@ -155,6 +233,7 @@ export default function App() {
             </h1>
           </div>
           <NewProject onCreated={setProject} openRef={openNewProject} />
+          <ImportProject onImported={setProject} openRef={openImport} />
           {project && s ? <ActivityBar state={s} progress={host.progress} /> : <span className="spacer" />}
           <div className="topbar-end">
             {s && (
@@ -169,7 +248,7 @@ export default function App() {
               host={host.host}
               connected={host.connected}
               layout={!!(project && s)}
-              projects={{ names: host.projects.map(p => p.name), current: project, onOpen: setProject, onCreate: () => openNewProject.current?.(), onDelete: deleteProject }}
+              projects={{ names: host.projects.map(p => p.name), current: project, onOpen: setProject, onCreate: () => openNewProject.current?.(), onImport: () => openImport.current?.(), onDelete: deleteProject }}
               actions={s ? prototypeMenuItems(proto, host.reload, !s.needsStack) : []}
             />
           </div>
@@ -181,7 +260,10 @@ export default function App() {
         <main className="welcome">
           <h2>Start by creating a project</h2>
           <p>Give it a short name. It lives in <code>.projects/&lt;name&gt;</code>. To open a project you already have, or to make another one later, use the cogwheel <strong>Settings</strong> menu at the top right.</p>
-          <p><button type="button" className="primary" onClick={() => openNewProject.current?.()}>Create project</button></p>
+          <p className="welcome-buttons">
+            <button type="button" className="primary" onClick={() => openNewProject.current?.()}>Create project</button>
+            <button type="button" onClick={() => openImport.current?.()}>Import project</button>
+          </p>
         </main>
       )}
 

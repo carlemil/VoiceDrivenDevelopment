@@ -72,6 +72,8 @@ The web stack (Vite + React, Express, Playwright) is now just a preset, [`preset
 
 **The builder chooses the stack.** Every project you create starts empty, and your first message starts a setup round: the builder picks the stack (a Godot game, a Rust or Java program, an Android app, a command-line tool), writes the skeleton, a test harness and one trivial test, and proposes a manifest.
 
+**Import existing code.** **Import project…** clones a repository (GitHub, any https or git@ address, or a git repository on this computer) or copies a folder. The setup round then works out the stack the code already uses instead of choosing one, keeps the program as it is and adds only the harness and a first test. The project's own `CLAUDE.md` and `.gitignore` are kept and extended, and a `stack.json` it brings becomes `stack.imported.json`, so nothing unapproved runs.
+
 - The host checks the manifest first (every placeholder resolves, every path stays inside the project, a web preview is on 127.0.0.1) and sends problems back to the builder in the same round.
 - The **Proposed stack** card shows every command it will run, with its arguments, folder and environment, and every program it needs, marking the ones not found on PATH. Nothing runs until you press **Approve stack**. **Reject…** sends your comment back to the builder, which proposes again.
 - A missing program with an install command (for example `winget install …`) is installed after you approve. The host then looks it up again on the refreshed PATH rather than trusting the installer; if it is still missing, install it yourself and press **Retry**.
