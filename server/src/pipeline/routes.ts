@@ -59,6 +59,14 @@ export function registerPipelineRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  app.post<P & { Body: { claimIds?: unknown } }>('/api/projects/:name/tests/rewrite', async (req, reply) => {
+    const ids = Array.isArray(req.body?.claimIds) ? req.body.claimIds.map(String) : [];
+    if (!ids.length) return reply.code(400).send({ error: 'claimIds is required' });
+    if (projects.get(req.params.name).needsStack()) return reply.code(409).send({ error: 'approve a stack first' });
+    orch(req.params.name).rewriteTests(ids);
+    return { ok: true };
+  });
+
   app.post<P>('/api/projects/:name/retry', async (req) => {
     orch(req.params.name).retry();
     return { ok: true };

@@ -186,6 +186,35 @@ function useFlip(root: RefObject<HTMLElement | null>) {
   });
 }
 
+/**
+ * "confirmed" alone reads as "its test is confirmed". A confirmed claim without a test says so, and while a
+ * test-author run is writing it (authoring_tests names the claim ids; its own run of the new tests is
+ * "Running the new tests") it says "writing test…". The status itself is unchanged.
+ */
+function label(c: Claim, state: ProjectState): { text: string; working?: boolean } {
+  if (c.status !== 'confirmed' || c.testFiles.length) return { text: STATUS_LABEL[c.status] };
+  const writing = (state.phase === 'authoring_tests' && (state.phaseDetail ?? '').split(/[\s,]+/).includes(c.id))
+    || (state.phase === 'running_tests' && state.phaseDetail === 'Running the new tests');
+  return writing ? { text: 'writing test…', working: true } : { text: 'confirmed, no test yet' };
+}
+
+/** Claims whose fresh test never passed: say why, and let the user have it written again. */
+function RewriteButton({ project, ids, label }: { project: string; ids: string[]; label: string }) {
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  return (
+    <>
+      <button type="button" className="link" disabled={sent}
+        title="Removes the test that never passed and has the builder write a new one against the program as it is now."
+        onClick={async () => {
+          try { setSent(true); await post(`/api/projects/${project}/tests/rewrite`, { claimIds: ids }); setError(''); }
+          catch (err) { setSent(false); setError(err instanceof Error ? err.message : String(err)); }
+        }}>{label}</button>
+      {error && <span role="alert" className="error-text"> {error}</span>}
+    </>
+  );
+}
+
 export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (c: Claim) => void }) {
   const claims = Object.values(state.claims).sort((a, b) => a.id.localeCompare(b.id));
   const leaving = useLeaving(state.claims, state.name);
@@ -194,6 +223,7 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
   const open = claims.filter(c => c.status === 'proposed' || leaving.has(c.id));
   const done = claims.filter(c => c.status !== 'proposed' && !leaving.has(c.id)).reverse();
   const toCheck = claims.filter(c => c.status === 'proposed').length;
+  const unwritten = claims.filter(c => c.status === 'test_failed_at_authoring').map(c => c.id);
   // The gate note starts open; once folded it stays folded in this browser.
   const [gateOpen, setGateOpen] = useState(() => { try { return localStorage.getItem('tdd.claims.gateOpen') !== '0'; } catch { return true; } });
   const toggleGate = (next: boolean) => {
@@ -218,13 +248,25 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
         </ul>
       )}
       {claims.length === 0 && <p className="empty">The builder lists what it built here, one claim at a time.</p>}
+      {unwritten.length > 1 && (
+        <p className="unwritten-all">
+          {unwritten.length} tests could not be written.{' '}
+          <RewriteButton key={unwritten.join(' ')} project={state.name} ids={unwritten} label={`Write all ${unwritten.length} again`} />
+        </p>
+      )}
       {done.length > 0 && (
         <ul className="claim-history" aria-label="Checked claims">
           {done.map(c => (
             <li key={c.id} className={`status-${c.status}`} data-flip={c.id}>
-              <span className={`badge status-${c.status}`}>{STATUS_LABEL[c.status]}</span>{' '}
+              {(() => { const l = label(c, state); return <span className={`badge status-${c.status}${l.working ? ' badge-working' : ''}`}>{l.text}</span>; })()}{' '}
               <strong>{c.id}</strong> {c.text}
               {c.verdict?.comment && <div className="comment">“{c.verdict.comment}”</div>}
+              {c.status === 'test_failed_at_authoring' && (
+                <div className="comment">
+                  {c.statusReason ? `${c.statusReason}. ` : ''}
+                  <RewriteButton key={c.statusReason ?? ''} project={state.name} ids={[c.id]} label={`Write test again ${c.id}`} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
