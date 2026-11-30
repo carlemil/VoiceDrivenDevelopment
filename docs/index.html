@@ -165,6 +165,22 @@
   </div>
 </section>
 
+<section id="trial">
+  <div class="wrap">
+    <h2>First real run off the web: a Python desktop app</h2>
+    <p class="sub">The test request: “a small desktop window app in Python with tkinter: a counter with + and − buttons, tests headless”. The builder chose the stack itself, and the whole loop ran on it: setup, approval, build, your checks, tests, a refactor and a rebuild.</p>
+    <div class="grid">
+      <div class="card"><h3>The stack it proposed</h3><p>Plain Python and tkinter, nothing to install. The counter logic never imports tkinter; the window only draws it. Tests use <code>unittest</code> through a locked test driver, and a small runner reports TAP. The app opens in its own window.</p></div>
+      <div class="card"><h3>Checking caught a real bug</h3><p>The app’s output reached the host only when it exited, because Python buffers a pipe. That claim was marked Fails with a comment, and the next build fixed it. The setup prompt now asks every stack for unbuffered output.</p></div>
+      <div class="card"><h3>So did the trial itself</h3><p>The host’s full test run named no test files. Node’s runner finds them anyway, so the fake-builder tests passed, but this runner ran none. The host now names every test file.</p></div>
+      <div class="card"><h3>Refactor, tests untouched</h3><p>After a refactor all tests stayed green with no changes to them. One prompt fix came out of it: a pure refactor makes no new claims, since the existing tests already show nothing changed.</p></div>
+      <div class="card"><h3>Time and cost</h3><p>About 1.37 USD for the whole loop. Setup was the biggest part (0.70 USD, 86 s). Each build or test round after that took 23–42 s and 0.13–0.24 USD.</p></div>
+      <div class="card"><h3>Still open</h3><p>A real locator repair and a stack whose tools must be installed first were not exercised. The host does not yet check that every handle a test uses is in the stack’s contract file.</p></div>
+    </div>
+    <p class="caption">Full notes: <a href="https://github.com/carlemil/VoiceDrivenDevelopment/blob/main/docs/HOST-NOTES.md">docs/HOST-NOTES.md</a>.</p>
+  </div>
+</section>
+
 <section>
   <div class="wrap">
     <h2>Never in the dark, never blocked</h2>
