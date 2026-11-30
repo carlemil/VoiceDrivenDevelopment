@@ -6,7 +6,7 @@ VoiceDrivenDevelopment is a local web app that sits between you and an AI builde
 
 [Homepage](https://carlemil.github.io/VoiceDrivenDevelopment/) · [User guide](docs/USER-GUIDE.md) · [Host notes](docs/HOST-NOTES.md)
 
-![The VoiceDrivenDevelopment UI: a status bar on top, conversation on the left, step pills above the live prototype in the middle, claims, tests and decisions on the right](docs/assets/screenshot.png)
+![The VoiceDrivenDevelopment UI: a one-line status bar and a step rail on top, the conversation on the left, a live notes web app (Python + Flask) in the middle, and its tested claims on the right](docs/assets/screenshot.png)
 
 ## Why
 
@@ -17,9 +17,9 @@ AI builders are fast, and they are confident. "Done, it now saves your todos" is
 - **Confirmed claims become tests.** Every claim you confirm gets a test, written against what the program shows (in a web app: roles, labels and text), not against the code. Tests run after every build.
 - **Not tied to one tech stack.** How a project is installed, checked, run and tested is data in its `stack.json`, not code in the host. The web stack is one preset; see [Any tech stack](#any-tech-stack).
 - **Refactor-tolerant by design.** Tests find elements the way a person would, so restructuring the code leaves them green. When a mere rename breaks one, the builder may only fix *how the test finds the element*, never what it asserts, and you review that change.
-- **The backend stays visible.** The prototype has a real API and storage. An API log shows every request and response, and a **Restart API** button lets you check that data really persists.
-- **You always know where it stands.** One bar at the top says what is happening right now and for how long, and step pills above the prototype show where the round is: blue and pulsing while the builder works, amber when it is your turn. Nothing blocks you: keep typing and testing while it works, and your messages queue up.
-- **Your layout.** Resize the columns and panels, drag panels to any place in any column, and fold what you do not need. The page remembers it; **Reset layout** in the cogwheel menu puts it back.
+- **The backend stays visible.** The prototype runs for real, with real storage. The web preset's API log shows every request and response, and a restart button in the cogwheel **Settings** menu (**Restart API**, **Restart program**, …) lets you check that data really survives a restart.
+- **You always know where it stands.** One line at the top says what is happening right now and for how long, and a thin step rail under it shows where the round is: done steps green, the current one blue and pulsing while the builder works, amber when it is your turn, red on a failure. Nothing blocks you: keep typing and testing while it works, and your messages queue up.
+- **Your layout.** Resize the columns and panels, drag panels to any place in any column, and fold Claims, Tests, Decisions and the logs with their chevrons (they reopen by themselves when something needs you). The page remembers it; **Reset layout** in the Settings menu puts it back. The same menu switches, creates, imports and deletes projects.
 - **Nothing is forgotten.** Every message, answer, verdict and decision goes into an append-only log and a readable `DECISIONS.md`. The builder is reminded of all of it on every build. Rejected approaches stay rejected.
 
 ## How a round works
@@ -80,7 +80,9 @@ The web stack (Vite + React, Express, Playwright) is now just a preset, [`preset
 - What you approved is exactly what runs: the approval names the proposal's hash, and the host writes `stack.json` itself. It reads the file from the last commit only, and its own commits never include a changed `stack.json`, so neither the builder nor the program it wrote can change the stack.
 - A program that opens its own window gets **Run** and **Stop** buttons; one without a web page shows its output in the Prototype panel.
 
-Tests work the same way on every stack: the stack's test runner writes a JUnit XML or TAP report, and each result is matched to its claim by the `[C-0001]` at the start of the test's name. One test file per claim, tests that never name the program's own files, locator files that are the only thing a repair may change, an append-only contract of stable handles (with `lint.handlePattern`, every handle a test uses must be listed there) and a harness that is locked after setup are checked by the host for any language. `npm run smoke` covers this with a Node command-line stack as well as the web preset. The first real run on a non-web stack (Python + tkinter) is written up in [docs/HOST-NOTES.md](docs/HOST-NOTES.md).
+![A desktop project (Python + tkinter): Stop and the program's output in the Prototype panel, a failed claim with the user's comment, the tested claims, passing tests and the decisions on the right](docs/assets/screenshot-desktop.png)
+
+Tests work the same way on every stack: the stack's test runner writes a JUnit XML or TAP report, and each result is matched to its claim by the `[C-0001]` at the start of the test's name. One test file per claim, tests that never name the program's own files, locator files that are the only thing a repair may change, an append-only contract of stable handles (with `lint.handlePattern`, every handle a test uses must be listed there) and a harness that is locked after setup are checked by the host for any language. `npm run smoke` covers this with a Node command-line stack as well as the web preset. Real runs on non-web stacks (Python + tkinter, Python + Flask + pip) are written up in [docs/HOST-NOTES.md](docs/HOST-NOTES.md).
 
 ## Quick start
 
@@ -93,7 +95,7 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:4801>, create a project, and type what you want to build. To try the whole flow without using any Claude usage, start a scripted demo builder instead:
+Open <http://127.0.0.1:4801>, create a project (or import one), and type what you want to build. To try the whole flow without using any Claude usage, start a scripted demo builder instead:
 
 ```powershell
 $env:TDD_FAKE_BUILDER='1'; npm run dev
@@ -122,7 +124,7 @@ Each build, test-writing or repair step is one headless Claude Code run on your 
 | `web/` | Host UI (Vite + React) |
 | `shared/` | Shared zod schemas and types |
 | `hooks/` | The PreToolUse guard hook |
-| `prompts/` | System prompts for the build, test-author, test-repair and summarize steps |
+| `prompts/` | System prompts for the setup, build, test-author, test-repair and summarize steps |
 | `presets/` | Stack manifests that are ready to use (today: `web-react-express`) |
 | `templates/prototype/` | The starting files of the web preset |
 | `scripts/` | Dev launcher, Claude Code compatibility check (`npm run spike`), end-to-end smoke test (`npm run smoke`) |
