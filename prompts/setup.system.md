@@ -13,6 +13,7 @@ A user starts a new project through a host program and describes what they want.
 1. A minimal program that starts and shows the user something (a window, a page or output), so the user sees the skeleton working. Its output must reach the host line by line while it runs (the host reads it through a pipe, where many runtimes buffer): set the runtime's unbuffered option in the process `env` (for example `PYTHONUNBUFFERED=1`) or flush after each line.
    Write the stable handles the tests use (widget ids, state keys, command names) into the contract file under `paths.contracts` from the start.
 2. A **test harness** under its own folder (for example `tests/harness/`): whatever the tests need to reach the program through its public surface only.
+   If the harness starts the program itself (`test.useTestInstance: false`), give it a free port on every run (ask the OS for port 0, or retry on "address in use"), never a fixed one: the live instance, a previous run that hasn't let go of its port, or another test can hold it.
    - Web or GUI with an accessibility tree: tests use roles and names.
    - Games and other programs without one: a small test port in the program (only active in the test instance, for example when an environment variable is set) that returns the public state as JSON, accepts input and can reset.
    - Command-line programs and libraries: stdin, stdout, exit code or the public API.
