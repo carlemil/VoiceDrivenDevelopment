@@ -16,7 +16,17 @@ import { orchestratorFor } from '../pipeline/orchestrator.ts';
 import { missingTools, refreshPath } from '../stack/validate.ts';
 import { DEFAULT_PRESET, fill, loadPreset, loadStack, prepare, presetIds, templateFor } from '../stack/manifest.ts';
 
-export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+/**
+ * A project name is a folder under .projects, a URL path segment and part of every path the stack's tools run in.
+ * So: lowercase letters, digits, dashes, underscores and dots, starting with a letter or digit and not ending in a
+ * dot (Windows drops it), max 40. Lowercase because Windows folder names ignore case, so `Todo` and `todo` would be
+ * one folder but two projects. Spaces and other punctuation break URLs and many build tools' path handling.
+ */
+const NAME_SHAPE = /^[a-z0-9](?:[a-z0-9._-]{0,38}[a-z0-9_-])?$/;
+/** Windows device names, reserved with any extension (`nul.notes` too). */
+const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/;
+export const NAME_RULE = 'Project names use lowercase letters, digits, dashes, underscores and dots (not at the end), max 40 characters.';
+export const NAME_RE = { test: (name: string) => NAME_SHAPE.test(name) && !RESERVED.test(name) };
 
 /** Install commands that run once per host process (e.g. a browser download), by their label. */
 const onceDone = new Set<string>();
@@ -407,7 +417,7 @@ class ProjectRegistry {
 
   async create(name: string, stackId: string = DEFAULT_PRESET): Promise<Project> {
     if (!NAME_RE.test(name)) {
-      throw Object.assign(new Error('Project names use lowercase letters, digits and dashes, max 40 characters.'), { statusCode: 400 });
+      throw Object.assign(new Error(NAME_RULE), { statusCode: 400 });
     }
     const dir = path.join(config.projectsDir, name);
     if (fs.existsSync(dir)) throw Object.assign(new Error(`${name} already exists`), { statusCode: 409 });

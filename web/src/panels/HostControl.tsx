@@ -36,8 +36,16 @@ function Cog() {
   );
 }
 
-/** The cogwheel menu: Auto-restart and Reset layout. Closes on Escape or a click outside it. */
-export function SettingsMenu({ host, connected, layout }: { host?: HostStatus; connected: boolean; layout: boolean }) {
+export interface ProjectMenu {
+  names: string[];
+  current?: string;
+  onOpen: (name: string) => void;
+  /** Opens the New project dialog, which lives outside the menu so closing the menu doesn't hide it. */
+  onCreate: () => void;
+}
+
+/** The cogwheel menu: switch or create a project, Auto-restart and Reset layout. Closes on Escape or a click outside it. */
+export function SettingsMenu({ host, connected, layout, projects }: { host?: HostStatus; connected: boolean; layout: boolean; projects: ProjectMenu }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -53,11 +61,20 @@ export function SettingsMenu({ host, connected, layout }: { host?: HostStatus; c
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
   }, []);
-  if (!host?.canRestart && !layout) return null;
+  const closeMenu = () => { if (menu.current) menu.current.open = false; };
   return (
     <details className="settings-menu" ref={menu}>
       <summary aria-label="Settings" title="Settings"><Cog /></summary>
       <div className="settings-popover" role="group" aria-label="Settings">
+        <label className="picker">
+          Project
+          <select aria-label="Project" value={projects.current ?? ''} onChange={e => { projects.onOpen(e.target.value); closeMenu(); }}>
+            <option value="" disabled>Choose…</option>
+            {projects.names.map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <button type="button" onClick={() => { closeMenu(); projects.onCreate(); }}>Create project</button>
+        {(host?.canRestart || layout) && <hr />}
         {host?.canRestart && (
           <label className="toggle" title="Restart the host automatically whenever its code changes, as soon as no project is in the middle of a step.">
             <input

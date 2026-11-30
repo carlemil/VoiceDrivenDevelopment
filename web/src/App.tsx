@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '@tdd/shared';
 import { get, post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
@@ -47,8 +47,8 @@ function useHashProject(): [string | undefined, (p: string) => void] {
   return [p, (name: string) => { location.hash = encodeURIComponent(name); }];
 }
 
-/** "Create project" opens a small dialog that asks for the name. */
-function NewProject({ onCreated }: { onCreated: (name: string) => void }) {
+/** The New project dialog. `openRef` receives the function that opens it (the menu and the welcome screen call it). */
+function NewProject({ onCreated, openRef }: { onCreated: (name: string) => void; openRef: RefObject<(() => void) | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
   const [stack, setStack] = useState('web-react-express');
@@ -59,6 +59,7 @@ function NewProject({ onCreated }: { onCreated: (name: string) => void }) {
     setName(''); setError(''); dialog.current?.showModal();
     get<{ id: string; name: string }[]>('/api/stacks').then(setStacks).catch(() => {});
   };
+  openRef.current = openDialog;
   async function create(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -74,7 +75,6 @@ function NewProject({ onCreated }: { onCreated: (name: string) => void }) {
   }
   return (
     <>
-      <button type="button" onClick={openDialog}>Create project</button>
       <dialog ref={dialog} className="new-project-dialog" aria-labelledby="new-project-title" onClick={e => { if (e.target === dialog.current) dialog.current?.close(); }}>
         <form onSubmit={create}>
           <h2 id="new-project-title">New project</h2>
@@ -82,7 +82,7 @@ function NewProject({ onCreated }: { onCreated: (name: string) => void }) {
             Name
             <input autoFocus aria-label="New project name" placeholder="for example todo" value={name} onChange={e => setName(e.target.value.toLowerCase())} />
           </label>
-          <p className="hint">Lowercase letters, digits and dashes. It lives in <code>.projects/{name.trim() || '<name>'}</code>.</p>
+          <p className="hint">Lowercase letters, digits, dashes, underscores and dots. It lives in <code>.projects/{name.trim() || '<name>'}</code>.</p>
           <label>
             Stack
             <select aria-label="Stack" value={stack} onChange={e => setStack(e.target.value)}>
@@ -108,6 +108,7 @@ export default function App() {
   const s = host.state;
   const cols = useColumns();
   const panels = usePanelLayout(DEFAULT_LAYOUT);
+  const openNewProject = useRef<(() => void) | null>(null);
 
   useEffect(() => setApiFilter(undefined), [project]);
 
@@ -144,36 +145,41 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="topbar-start">
-          <h1>VoiceDrivenDevelopment</h1>
-          <label className="picker">
-            Project
-            <select aria-label="Project" value={project ?? ''} onChange={e => setProject(e.target.value)}>
-              <option value="" disabled>Choose…</option>
-              {host.projects.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-            </select>
-          </label>
-          <NewProject onCreated={setProject} />
+      <header className="top">
+        <div className="topbar">
+          <div className="topbar-start">
+            <h1 className="crumbs">
+              <span className="app-name">VoiceDrivenDevelopment</span>
+              {project && <><span className="crumb-sep" aria-hidden="true">/</span><span className="project-name" aria-label="Current project">{project}</span></>}
+            </h1>
+          </div>
+          <NewProject onCreated={setProject} openRef={openNewProject} />
+          {project && s ? <ActivityBar state={s} progress={host.progress} /> : <span className="spacer" />}
+          <div className="topbar-end">
+            {s && (
+              // Read by screen readers and the smoke test; the round steps and activity show the same visually.
+              <span className="sr-only" role="status" aria-label="Phase">
+                {PHASE_LABEL[s.phase]}{s.phaseDetail ? ` — ${s.phaseDetail}` : ''}
+              </span>
+            )}
+            <HostNotice host={host.host} connected={host.connected} />
+            {!host.connected && !host.host?.pendingRestart && <span className="phase phase-error">Host disconnected</span>}
+            <SettingsMenu
+              host={host.host}
+              connected={host.connected}
+              layout={!!(project && s)}
+              projects={{ names: host.projects.map(p => p.name), current: project, onOpen: setProject, onCreate: () => openNewProject.current?.() }}
+            />
+          </div>
         </div>
-        {project && s ? <ActivityBar state={s} progress={host.progress} /> : <span className="spacer" />}
-        <div className="topbar-end">
-          {s && (
-            // Read by screen readers and the smoke test; the round steps and activity show the same visually.
-            <span className="sr-only" role="status" aria-label="Phase">
-              {PHASE_LABEL[s.phase]}{s.phaseDetail ? ` — ${s.phaseDetail}` : ''}
-            </span>
-          )}
-          <HostNotice host={host.host} connected={host.connected} />
-          {!host.connected && !host.host?.pendingRestart && <span className="phase phase-error">Host disconnected</span>}
-          <SettingsMenu host={host.host} connected={host.connected} layout={!!(project && s)} />
-        </div>
+        {project && s && <RoundSteps phase={s.phase} failedPhase={s.failedPhase} />}
       </header>
 
       {!project && (
         <main className="welcome">
           <h2>Start by creating a project</h2>
-          <p>Press <strong>Create project</strong> at the top and give it a short name. It lives in <code>.projects/&lt;name&gt;</code>.</p>
+          <p>Give it a short name. It lives in <code>.projects/&lt;name&gt;</code>. To open a project you already have, or to make another one later, use the cogwheel <strong>Settings</strong> menu at the top right.</p>
+          <p><button type="button" className="primary" onClick={() => openNewProject.current?.()}>Create project</button></p>
         </main>
       )}
 
@@ -190,7 +196,7 @@ export default function App() {
           <main className="columns" style={cols.style}>
             <PanelColumn col="left" defs={defs} state={panels} />
             <ColumnSplitter index={0} {...cols} label="Resize the left and middle columns" />
-            <PanelColumn col="middle" defs={defs} state={panels} top={<RoundSteps phase={s.phase} failedPhase={s.failedPhase} />} />
+            <PanelColumn col="middle" defs={defs} state={panels} />
             <ColumnSplitter index={1} {...cols} label="Resize the middle and right columns" />
             <PanelColumn col="right" defs={defs} state={panels} />
           </main>
