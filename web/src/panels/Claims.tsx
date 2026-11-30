@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Claim, ProjectState, VerdictKind } from '@tdd/shared';
 import { post } from '../api.ts';
+import { CollapsiblePanel } from '../layout/Collapsible.tsx';
 
 const STATUS_LABEL: Record<Claim['status'], string> = {
   proposed: 'to check',
@@ -187,7 +188,7 @@ function useFlip(root: RefObject<HTMLElement | null>) {
 export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (c: Claim) => void }) {
   const claims = Object.values(state.claims).sort((a, b) => a.id.localeCompare(b.id));
   const leaving = useLeaving(state.claims, state.name);
-  const root = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDetailsElement>(null);
   useFlip(root);
   const open = claims.filter(c => c.status === 'proposed' || leaving.has(c.id));
   const done = claims.filter(c => c.status !== 'proposed' && !leaving.has(c.id)).reverse();
@@ -199,8 +200,8 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
     try { localStorage.setItem('tdd.claims.gateOpen', next ? '1' : '0'); } catch { /* storage unavailable */ }
   };
   return (
-    <section className="panel claims" aria-label="Claims" ref={root}>
-      <h2>Claims {toCheck > 0 && <span className="count">{toCheck} to check</span>}</h2>
+    <CollapsiblePanel id="claims" title="Claims" className="claims" panelRef={root} openOn={toCheck > 0 && open.map(c => c.id).join(' ')}
+      badge={toCheck > 0 && <span className="count">{toCheck} to check</span>}>
       {open.length > 0 && (
         <details className="gate" open={gateOpen} onToggle={e => toggleGate(e.currentTarget.open)}>
           <summary role="status">Check every claim before the next build. <span className="chevron" aria-hidden="true" /></summary>
@@ -227,6 +228,6 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
           ))}
         </ul>
       )}
-    </section>
+    </CollapsiblePanel>
   );
 }

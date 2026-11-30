@@ -3,7 +3,7 @@ import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '
 import { post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
 import { Questions, Transcript } from './panels/Transcript.tsx';
-import { PrototypeFrame } from './panels/PrototypeFrame.tsx';
+import { PrototypeFrame, prototypeMenuItems, usePrototypeControls } from './panels/PrototypeFrame.tsx';
 import { Claims } from './panels/Claims.tsx';
 import { RepairReview, Tests } from './panels/Tests.tsx';
 import { Decisions } from './panels/Decisions.tsx';
@@ -95,6 +95,7 @@ export default function App() {
   const cols = useColumns();
   const panels = usePanelLayout(DEFAULT_LAYOUT);
   const openNewProject = useRef<(() => void) | null>(null);
+  const proto = usePrototypeControls(s);
 
   useEffect(() => setApiFilter(undefined), [project]);
 
@@ -121,7 +122,7 @@ export default function App() {
       ),
     },
     'builder-log': { label: 'Builder log', render: () => <BuilderLog lines={host.progress} /> },
-    prototype: { label: 'Prototype', grow: true, render: () => <PrototypeFrame state={s} reloadToken={host.reloadToken} onReload={host.reload} /> },
+    prototype: { label: 'Prototype', grow: true, render: () => <PrototypeFrame state={s} reloadToken={host.reloadToken} controls={proto} /> },
     repair: { label: 'Repair review', render: () => s.pendingRepair ? <RepairReview state={s} /> : null },
     claims: { label: 'Claims', render: () => <Claims state={s} onShowApi={showApi} /> },
     tests: { label: 'Tests', render: () => <Tests state={s} /> },
@@ -155,6 +156,7 @@ export default function App() {
               connected={host.connected}
               layout={!!(project && s)}
               projects={{ names: host.projects.map(p => p.name), current: project, onOpen: setProject, onCreate: () => openNewProject.current?.() }}
+              actions={s ? prototypeMenuItems(proto, host.reload) : []}
             />
           </div>
         </div>

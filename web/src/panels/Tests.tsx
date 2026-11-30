@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ProjectState } from '@tdd/shared';
 import { post } from '../api.ts';
+import { CollapsiblePanel } from '../layout/Collapsible.tsx';
 
 export function Tests({ state }: { state: ProjectState }) {
   const run = state.lastTestRun;
@@ -9,10 +10,8 @@ export function Tests({ state }: { state: ProjectState }) {
   const passed = run?.results.filter(r => r.status === 'passed').length ?? 0;
   const failed = run?.results.filter(r => r.status === 'failed').length ?? 0;
   return (
-    <section className="panel tests" aria-label="Tests">
-      <h2>
-        Tests {run && <span className={`count ${failed ? 'bad' : 'ok'}`}>{passed} passed{failed ? `, ${failed} failed` : ''}</span>}
-      </h2>
+    <CollapsiblePanel id="tests" title="Tests" className="tests" openOn={failed > 0 && run?.ts}
+      badge={run && <span className={`count ${failed ? 'bad' : 'ok'}`}>{passed} passed{failed ? `, ${failed} failed` : ''}</span>}>
       <button type="button" disabled={busy} onClick={() => post(`/api/projects/${state.name}/tests/run`).then(() => setError('')).catch(e => setError(String(e.message ?? e)))}>
         Run tests
       </button>
@@ -30,7 +29,7 @@ export function Tests({ state }: { state: ProjectState }) {
           ))}
         </ul>
       )}
-    </section>
+    </CollapsiblePanel>
   );
 }
 

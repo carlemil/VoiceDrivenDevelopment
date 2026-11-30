@@ -44,8 +44,13 @@ export interface ProjectMenu {
   onCreate: () => void;
 }
 
-/** The cogwheel menu: switch or create a project, Auto-restart and Reset layout. Closes on Escape or a click outside it. */
-export function SettingsMenu({ host, connected, layout, projects }: { host?: HostStatus; connected: boolean; layout: boolean; projects: ProjectMenu }) {
+export interface MenuAction { label: string; onClick?: () => void; href?: string; disabled?: boolean }
+
+/**
+ * The cogwheel menu: switch or create a project, the prototype's actions (reload, restart, open in a tab),
+ * Auto-restart and Reset layout. Closes on Escape, a click outside it, or after an action.
+ */
+export function SettingsMenu({ host, connected, layout, projects, actions = [] }: { host?: HostStatus; connected: boolean; layout: boolean; projects: ProjectMenu; actions?: MenuAction[] }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -74,6 +79,10 @@ export function SettingsMenu({ host, connected, layout, projects }: { host?: Hos
           </select>
         </label>
         <button type="button" onClick={() => { closeMenu(); projects.onCreate(); }}>Create project</button>
+        {actions.length > 0 && <hr />}
+        {actions.map(a => a.href
+          ? <a key={a.label} className="menu-link" href={a.href} target="_blank" rel="noreferrer" onClick={closeMenu}>{a.label}</a>
+          : <button key={a.label} type="button" disabled={a.disabled} onClick={() => { closeMenu(); a.onClick?.(); }}>{a.label}</button>)}
         {(host?.canRestart || layout) && <hr />}
         {host?.canRestart && (
           <label className="toggle" title="Restart the host automatically whenever its code changes, as soon as no project is in the middle of a step.">
