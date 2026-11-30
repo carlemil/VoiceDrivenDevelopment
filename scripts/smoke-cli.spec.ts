@@ -25,11 +25,11 @@ function logEvents(): { type: string; [k: string]: unknown }[] {
 test('let the builder choose a CLI stack, then verify, test, refactor and repair', async ({ page, request }) => {
   await page.goto('/');
 
-  // create with "Let the builder choose": nothing is installed or started yet
+  // a new project has no stack: nothing is installed or started until the builder proposes one and you approve it
   await page.getByRole('button', { name: 'Create project' }).click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.getByRole('textbox', { name: 'New project name' }).fill('greeter');
-  await dialog.getByRole('combobox', { name: 'Stack' }).selectOption({ label: 'Let the builder choose' });
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(phase(page)).toContainText('Ready');
   const panel = page.getByRole('region', { name: 'Prototype panel' });

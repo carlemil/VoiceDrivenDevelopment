@@ -407,15 +407,11 @@ class ProjectRegistry {
     return proj;
   }
 
-  /** Stacks a new project can start from: the presets, plus "auto" (the builder proposes one). */
-  stackChoices() {
-    return [
-      ...presetIds().map(id => ({ id, name: loadPreset(id).name })),
-      { id: AUTO_STACK, name: 'Let the builder choose' },
-    ];
-  }
-
-  async create(name: string, stackId: string = DEFAULT_PRESET): Promise<Project> {
+  /**
+   * A new project. By default the builder proposes its stack from your first message (the UI always does this);
+   * a preset id is still accepted for scripts and the web smoke test.
+   */
+  async create(name: string, stackId: string = AUTO_STACK): Promise<Project> {
     if (!NAME_RE.test(name)) {
       throw Object.assign(new Error(NAME_RULE), { statusCode: 400 });
     }

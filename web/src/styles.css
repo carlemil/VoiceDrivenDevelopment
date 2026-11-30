@@ -292,9 +292,10 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .pane-body { display: flex; flex-direction: column; min-height: 0; }
 .pane-grow:not(.pane-sized) > .pane-body { flex: 1 1 auto; }
 /* A column whose filling panel was given a height or moved away: the last open panel takes the free space,
-   so nothing is left empty below it. A folded last panel passes it to the one above. */
+   so nothing is left empty below it. A folded last panel passes it to the one above. It grows but never shrinks:
+   when the panels above already fill the column, it keeps its own height and the column scrolls. */
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child:not(:has(> .pane-body > details:not([open]))),
-.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])):not(:has(> .pane-body > details:not([open]))) { flex: 1 1 auto; }
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])):not(:has(> .pane-body > details:not([open]))) { flex: 1 0 auto; }
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child > .pane-body,
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])) > .pane-body { flex: 1 1 auto; }
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child .builder-log ol { max-height: none; }

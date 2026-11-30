@@ -50,10 +50,11 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   });
   await page.goto('/');
 
-  // 4. first project
-  await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('dialog', { name: 'New project' }).getByRole('textbox', { name: 'New project name' }).fill('demo');
-  await page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: 'Create', exact: true }).click();
+  // 4. first project: the UI always lets the builder choose (smoke-cli covers that), so the web preset is
+  // created through the API
+  const created = await page.request.post('/api/projects', { data: { name: 'demo', stack: 'web-react-express' } });
+  expect(created.status()).toBe(201);
+  await page.goto('/#demo');
   await expect(phase(page)).toContainText('Ready', { timeout: 6 * 60_000 }); // npm install + browser install
   expect(fs.existsSync(path.join(projectDir, '.git'))).toBe(true);
   expect(logTypes().slice(0, 2)).toEqual(['project_created', 'servers']);

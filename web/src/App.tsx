@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '@tdd/shared';
-import { get, post, useHost } from './api.ts';
+import { post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
 import { Questions, Transcript } from './panels/Transcript.tsx';
 import { PrototypeFrame, prototypeMenuItems, usePrototypeControls } from './panels/PrototypeFrame.tsx';
@@ -51,20 +51,15 @@ function useHashProject(): [string | undefined, (p: string) => void] {
 function NewProject({ onCreated, openRef }: { onCreated: (name: string) => void; openRef: RefObject<(() => void) | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
-  const [stack, setStack] = useState('web-react-express');
-  const [stacks, setStacks] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const openDialog = () => {
-    setName(''); setError(''); dialog.current?.showModal();
-    get<{ id: string; name: string }[]>('/api/stacks').then(setStacks).catch(() => {});
-  };
+  const openDialog = () => { setName(''); setError(''); dialog.current?.showModal(); };
   openRef.current = openDialog;
   async function create(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      await post('/api/projects', { name: name.trim(), stack });
+      await post('/api/projects', { name: name.trim() });
       dialog.current?.close();
       onCreated(name.trim());
     } catch (err) {
@@ -83,13 +78,7 @@ function NewProject({ onCreated, openRef }: { onCreated: (name: string) => void;
             <input autoFocus aria-label="New project name" placeholder="for example todo" value={name} onChange={e => setName(e.target.value.toLowerCase())} />
           </label>
           <p className="hint">Lowercase letters, digits, dashes, underscores and dots. It lives in <code>.projects/{name.trim() || '<name>'}</code>.</p>
-          <label>
-            Stack
-            <select aria-label="Stack" value={stack} onChange={e => setStack(e.target.value)}>
-              {(stacks.length ? stacks : [{ id: 'web-react-express', name: 'Web: Vite + React + Express' }]).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          </label>
-          <p className="hint">{stack === 'auto' ? 'The builder proposes a stack from your first message; nothing runs until you approve it.' : 'A ready-made stack; the project starts right away.'}</p>
+          <p className="hint">The builder proposes a tech stack from your first message; nothing runs until you approve it.</p>
           {error && <p role="alert" className="error-text">{error}</p>}
           <div className="dialog-buttons">
             <button type="button" onClick={() => dialog.current?.close()}>Cancel</button>

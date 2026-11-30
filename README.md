@@ -70,7 +70,7 @@ The host knows nothing about any particular stack. Everything stack-specific liv
 
 The web stack (Vite + React, Express, Playwright) is now just a preset, [`presets/web-react-express/stack.json`](presets/web-react-express/stack.json). A project without a `stack.json` uses it, so existing projects work as before.
 
-**Let the builder choose.** In **Create project**, pick *Let the builder choose* instead of the web preset. Your first message then starts a setup round: the builder picks the stack (a Godot game, a Rust or Java program, an Android app, a command-line tool), writes the skeleton, a test harness and one trivial test, and proposes a manifest.
+**The builder chooses the stack.** Every project you create starts empty, and your first message starts a setup round: the builder picks the stack (a Godot game, a Rust or Java program, an Android app, a command-line tool), writes the skeleton, a test harness and one trivial test, and proposes a manifest.
 
 - The host checks the manifest first (every placeholder resolves, every path stays inside the project, a web preview is on 127.0.0.1) and sends problems back to the builder in the same round.
 - The **Proposed stack** card shows every command it will run, with its arguments, folder and environment, and every program it needs, marking the ones not found on PATH. Nothing runs until you press **Approve stack**. **Reject…** sends your comment back to the builder, which proposes again.

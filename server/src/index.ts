@@ -67,8 +67,6 @@ app.get('/api/health', async () => ({ ok: true, fakeBuilder: config.fakeBuilder,
 
 app.get('/api/projects', async () => projects.list());
 
-app.get('/api/stacks', async () => projects.stackChoices());
-
 app.post<{ Body: { name?: string; stack?: string } }>('/api/projects', async (req, reply) => {
   const name = String(req.body?.name ?? '').trim();
   const p = await projects.create(name, req.body?.stack ? String(req.body.stack) : undefined);
