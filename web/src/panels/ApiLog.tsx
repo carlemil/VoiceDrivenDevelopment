@@ -1,4 +1,5 @@
 import type { ApiLogEntry, ApiLogFilter } from '@tdd/shared';
+import { CollapsiblePanel } from '../layout/Collapsible.tsx';
 
 function matches(e: ApiLogEntry, f?: ApiLogFilter & { label: string }) {
   if (!f) return true;
@@ -11,8 +12,8 @@ const show = (v: unknown) => (v === undefined ? '' : typeof v === 'string' ? v :
 export function ApiLog({ entries, filter, onClearFilter }: { entries: ApiLogEntry[]; filter?: ApiLogFilter & { label: string }; onClearFilter: () => void }) {
   const rows = entries.filter(e => matches(e, filter)).slice(-200).reverse();
   return (
-    <section className="panel api-log" aria-label="API log">
-      <h2>API log</h2>
+    <CollapsiblePanel id="api-log" title="API log" className="api-log" openOn={filter && `${filter.method} ${filter.pathPattern}`}
+      badge={entries.length > 0 && <span className="count">{entries.length} request{entries.length === 1 ? '' : 's'}</span>}>
       <p className="hint">Every request the prototype's frontend makes to its hidden backend.</p>
       {filter && (
         <div className="filter" role="status">
@@ -36,6 +37,6 @@ export function ApiLog({ entries, filter, onClearFilter }: { entries: ApiLogEntr
           </li>
         ))}
       </ul>
-    </section>
+    </CollapsiblePanel>
   );
 }

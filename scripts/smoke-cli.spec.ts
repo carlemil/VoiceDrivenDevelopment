@@ -59,7 +59,7 @@ test('let the builder choose a CLI stack, then verify, test, refactor and repair
   await expect(phase(page)).toContainText('Waiting for your verdicts');
   expect(JSON.parse(fs.readFileSync(path.join(projectDir, 'stack.json'), 'utf8')).name).toBe('Node CLI');
   expect(fs.readFileSync(path.join(projectDir, '.gitignore'), 'utf8')).toContain('out/');
-  await expect(panel.getByText('Node CLI', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Approved the stack: Node CLI.')).toBeVisible();
   const output = panel.getByRole('log', { name: 'Program output' });
   await expect(output.getByText('Hello!').first()).toBeVisible();
   await panel.getByRole('button', { name: 'Run' }).click();

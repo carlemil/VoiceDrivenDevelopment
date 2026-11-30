@@ -16,14 +16,24 @@ function Output({ lines }: { lines: OutputLine[] }) {
   );
 }
 
-export function PrototypeFrame({ state, output, reloadToken, onReload }: { state: ProjectState; output: OutputLine[]; reloadToken: number; onReload: () => void }) {
+/** What the prototype offers and how to drive it; shared by the prototype toolbar and the Settings menu. */
+export interface PrototypeControls {
+  kind: 'url' | 'window' | 'none';
+  url?: string;
+  restartLabel?: string;
+  /** What is happening ("Restarting the API…") or what failed; empty when nothing is. */
+  busy: string;
+  call: (path: string, doing: string) => Promise<void>;
+}
+
+export function usePrototypeControls(state: ProjectState | undefined): PrototypeControls {
   const [busy, setBusy] = useState('');
-  const preview = state.preview;
-  const legacyPort = state.ports?.web;
+  const preview = state?.preview;
+  const legacyPort = state?.ports?.web;
   const url = preview?.kind === 'url' ? preview.url : !preview && legacyPort ? `http://127.0.0.1:${legacyPort}/` : undefined;
   const restartLabel = preview?.restartLabel ?? (preview ? undefined : 'API');
-
   async function call(path: string, doing: string) {
+    if (!state) return;
     setBusy(doing);
     try {
       await post(`/api/projects/${state.name}/${path}`);
@@ -33,6 +43,24 @@ export function PrototypeFrame({ state, output, reloadToken, onReload }: { state
     }
     setBusy('');
   }
+  return { kind: preview?.kind ?? 'url', url, restartLabel, busy, call };
+}
+
+/** The Settings menu's prototype actions: reload, restart and open in its own tab. */
+export function prototypeMenuItems(c: PrototypeControls, onReload: () => void, hasStack: boolean) {
+  if (!hasStack) return [];
+  const items: { label: string; onClick?: () => void; href?: string; disabled?: boolean }[] = [];
+  if (c.kind === 'url') items.push({ label: 'Reload prototype', onClick: onReload, disabled: !c.url });
+  if (c.restartLabel) {
+    items.push({ label: `Restart ${c.restartLabel}`, onClick: () => { void c.call('restart-api', `Restarting the ${c.restartLabel}…`); }, disabled: (c.kind === 'url' && !c.url) || Boolean(c.busy) });
+  }
+  if (c.url) items.push({ label: 'Open in tab', href: c.url });
+  return items;
+}
+
+export function PrototypeFrame({ state, output, reloadToken, controls }: { state: ProjectState; output: OutputLine[]; reloadToken: number; controls: PrototypeControls }) {
+  const { url, busy, call, kind } = controls;
+  const preview = state.preview;
 
   if (state.needsStack) {
     return (
@@ -43,23 +71,18 @@ export function PrototypeFrame({ state, output, reloadToken, onReload }: { state
     );
   }
 
-  const kind = preview?.kind ?? 'url';
   return (
     <section className="panel prototype" aria-label="Prototype panel">
-      <div className="toolbar">
-        <h2>Prototype</h2>
-        {kind === 'url' && <button type="button" onClick={onReload} disabled={!url}>Reload prototype</button>}
-        {kind !== 'url' && (preview?.running
-          ? <button type="button" onClick={() => call('live/stop', 'Stopping…')} disabled={Boolean(busy)}>Stop</button>
-          : <button type="button" onClick={() => call('live/start', 'Starting…')} disabled={Boolean(busy)}>Run</button>)}
-        {restartLabel && (
-          <button type="button" onClick={() => call('restart-api', `Restarting the ${restartLabel}…`)} disabled={(kind === 'url' && !url) || Boolean(busy)}>
-            Restart {restartLabel}
-          </button>
-        )}
-        {url && <a href={url} target="_blank" rel="noreferrer">Open in tab</a>}
-        {state.stackName && <span className="hint stack-name">{state.stackName}</span>}
-        {busy && <span className="hint" role="status">{busy}</span>}
+      {/* Three columns, so the title stays centred: Run/Stop on the left, the busy note on the right.
+          Reload, restart and open-in-a-tab are in the Settings menu. */}
+      <div className="toolbar prototype-toolbar">
+        <div className="toolbar-side">
+          {kind !== 'url' && (preview?.running
+            ? <button type="button" onClick={() => call('live/stop', 'Stopping…')} disabled={Boolean(busy)}>Stop</button>
+            : <button type="button" onClick={() => call('live/start', 'Starting…')} disabled={Boolean(busy)}>Run</button>)}
+        </div>
+        <h2 className="prototype-title">Prototype<span className="title-sep" aria-hidden="true"> · </span><span className="title-project">{state.name}</span></h2>
+        <div className="toolbar-side toolbar-end">{busy && <span className="hint" role="status">{busy}</span>}</div>
       </div>
       {kind === 'url'
         ? (url

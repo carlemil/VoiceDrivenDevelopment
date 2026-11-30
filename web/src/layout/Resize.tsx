@@ -163,7 +163,6 @@ export function Pane({ id, grow, children, label, move }: { id: string; grow?: b
           aria-label={`Move ${label}`}
           aria-roledescription="drag handle"
           tabIndex={0}
-          title="Drag to move this panel (or use the arrow keys)."
           draggable
           onDragStart={e => {
             e.dataTransfer.effectAllowed = 'move';

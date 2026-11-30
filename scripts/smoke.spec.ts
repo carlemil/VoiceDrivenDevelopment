@@ -88,7 +88,11 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await expect(page.getByText('Showing POST /api/todos (C-0002)')).toBeVisible();
   await expect(apiLog.getByRole('group').first()).toContainText('201');
 
+  // restart and reload live in the cogwheel Settings menu, which closes after each action
+  const settings = page.locator('summary[aria-label="Settings"]');
+  await settings.click();
   await page.getByRole('button', { name: 'Restart API' }).click();
+  await settings.click();
   await expect(page.getByRole('button', { name: 'Restart API' })).toBeEnabled();
   await page.getByRole('button', { name: 'Reload prototype' }).click();
   await expect(frame(page).getByRole('list', { name: 'Todos' }).getByText('Buy milk')).toBeVisible();

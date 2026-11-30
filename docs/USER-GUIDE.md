@@ -58,10 +58,10 @@ What happens next:
 
 - The **top bar** always says, in one line in the middle, what is going on: what the host is doing, the latest thing it did (for example *Writing tests/locators/C-0001.ts*) and, at the right, how long the step has run. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). The thin rail under the bar shows where the round is: You describe → Build → You check claims → Write tests → Run tests. Steps already done this round are green; the current one is blue and pulsing while the agent works on it, amber when it is your turn, red when it failed. Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile show up as *N queued* (click it for the list) and are built when the current step finishes.
 - The **Builder log** (bottom left) shows every step in detail: files the builder reads and writes, compile checks, test runs. It is folded by default; click its heading to open it, and the page remembers your choice.
-- The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
+- The prototype appears in the middle pane. **Reload prototype**, the restart button (**Restart API**, **Restart program**, …) and **Open in tab** are in the cogwheel **Settings** menu at the top right. Claims, Tests, Decisions, the API log and the Builder log fold to their heading with the chevron at the right; a folded panel opens again by itself when something there needs you (new claims to check, a failing test, a filter from *Show in API log*).
 - The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.
 - The builder's summary appears in **Conversation**, and its claims appear under **Claims**.
-- **Arrange the layout to taste.** Drag the thin bars between the three columns to change their widths, and drag the small handle under any panel to change its height (the arrow keys work too once a handle has focus). Double-click a bar or handle to go back to the automatic size. To move a panel, hover it and drag the small dotted grip on its top edge to another place, in any column; a blue line shows where it will land. With the grip focused, the arrow keys move it too (up and down within the column, left and right to the next column). Sizes and positions are remembered in this browser; **Reset layout** in the cogwheel **Settings** menu at the top right puts everything back.
+- **Arrange the layout to taste.** Drag the thin bars between the three columns to change their widths, and drag the small handle under any panel to change its height (the arrow keys work too once a handle has focus). Double-click a bar or handle to go back to the automatic size. To move a panel, point at its top edge (the pointer turns into a hand) and drag it to another place, in any column; a blue line shows where it will land. With that edge focused (Tab to it), the arrow keys move it too (up and down within the column, left and right to the next column). Sizes and positions are remembered in this browser; **Reset layout** in the cogwheel **Settings** menu at the top right puts everything back.
 
 ## 5. When it asks you questions
 
@@ -116,7 +116,7 @@ If the builder changes a confirmed behaviour without declaring it, the old test 
 
 ## 10. Several projects, and the prototype in its own tab
 
-Pick a project in the **Project** list at the top; each project keeps its own prototype running on its own ports (four ports per project, taken from 4900-4999). **Open in tab** opens the prototype at its own address, for example `http://127.0.0.1:4900/`, which is handy for browser dev tools or a bigger window.
+Pick a project in the **Project** list in the cogwheel **Settings** menu; each project keeps its own prototype running on its own ports (four ports per project, taken from 4900-4999). **Open in tab** opens the prototype at its own address, for example `http://127.0.0.1:4900/`, which is handy for browser dev tools or a bigger window.
 
 ## 11. Troubleshooting
 
@@ -131,7 +131,7 @@ Pick a project in the **Project** list at the top; each project keeps its own pr
 $env:TDD_HOST_PORT='5800'; $env:TDD_UI_PORT='5801'; npm run dev
 ```
 
-- **The prototype pane is blank** — press **Reload prototype**; if the project shows an error, use the Retry button, or restart `npm run dev`.
+- **The prototype pane is blank** — press **Reload prototype** in the **Settings** menu; if the project shows an error, use the Retry button, or restart `npm run dev`.
 - **What exactly did the builder do?** Raw transcripts of every builder run are in `.projects/<name>/tdd/runs/*.ndjson`, and every allowed or denied file access is in `.projects/<name>/tdd/hook.log`.
 
 ## 12. Cost and safety
