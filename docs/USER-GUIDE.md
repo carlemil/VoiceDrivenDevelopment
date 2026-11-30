@@ -48,7 +48,7 @@ To stop everything, press **Ctrl+C** in the window running `npm run dev`. The pr
 
 ## 4. Your first project
 
-1. Press **Create project**, type a short name into the dialog (lowercase letters, digits and dashes, for example `todo`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository.
+1. Press **Create project** (on the start page, or later in the cogwheel **Settings** menu at the top right, which also has the **Project** list for switching between projects), type a short name into the dialog (lowercase letters, digits, dashes, underscores and dots, for example `todo` or `my_notes`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository.
 2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The bar at the top says **Ready — describe what to build or change next.** when it is done.
 3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter). Or press the **microphone** button next to Send and say it: the words appear in the box as you speak. Press the microphone again to stop, fix anything it misheard, then press **Send**. Spoken messages are marked *spoken* in the conversation.
 
@@ -56,7 +56,7 @@ A good first message says what the software should do, not how: *"A todo list wh
 
 What happens next:
 
-- The **top bar** always says, in the middle, what is going on: what the host is doing and for how long, the latest thing it did (for example *Writing tests/locators/C-0001.ts*). The step pills above the prototype show where the round is: You describe → Build → You check claims → Write tests → Run tests. Exactly one pill is lit at a time: blue and pulsing while the agent works on it, amber when it is your turn, red when that step failed. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile are listed there as queued and are built when the current step finishes.
+- The **top bar** always says, in one line in the middle, what is going on: what the host is doing, the latest thing it did (for example *Writing tests/locators/C-0001.ts*) and, at the right, how long the step has run. When it is waiting for you, it says what to do (*Your turn: check 3 claims…*). The thin rail under the bar shows where the round is: You describe → Build → You check claims → Write tests → Run tests. Steps already done this round are green; the current one is blue and pulsing while the agent works on it, amber when it is your turn, red when it failed. Nothing in it blocks you: you can keep typing and trying the prototype while it works. Messages you send meanwhile show up as *N queued* (click it for the list) and are built when the current step finishes.
 - The **Builder log** (bottom left) shows every step in detail: files the builder reads and writes, compile checks, test runs. It is folded by default; click its heading to open it, and the page remembers your choice.
 - The prototype appears in the middle pane. **Reload prototype** reloads it, **Open in tab** opens it in its own browser tab.
 - The **API log** (bottom right) fills up with every request the prototype makes to its backend. The backend is invisible otherwise; this is how you see it.
@@ -85,7 +85,7 @@ Some claims are about the hidden backend:
 - *Check in the API log* claims name a request, for example `POST /api/todos → 201`. Press **Show in API log** on the claim to filter the API log to that request, then open the entry to see the request and response bodies.
 - *Survives an API restart* claims end with a step to press **Restart API** and then **Reload prototype**. Restart API really stops and starts the backend process, so the data must come from storage, not from memory.
 
-You cannot get a new build until every claim has a verdict. You can still type: your message is queued (the status pill shows "queued") and is built as soon as the last claim is checked.
+You cannot get a new build until every claim has a verdict. You can still type: your message is queued (the top bar shows it as queued) and is built as soon as the last claim is checked.
 
 ## 7. Tests
 
