@@ -130,7 +130,8 @@ export class Orchestrator {
     this.p.append({ type: 'stack_approved', hash }, 'user');
     const m = prop.manifest;
     this.enqueue(async () => {
-      await this.p.git.commitAll(`iter-0: stack ${m.name}`);
+      this.p.applyStack(m); // again, so what is committed is exactly what you approved
+      await this.p.git.commitAll(`iter-0: stack ${m.name}`, { withStack: true });
       await this.finishStack(m);
     });
   }

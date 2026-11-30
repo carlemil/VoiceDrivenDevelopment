@@ -31,11 +31,17 @@ export function presetIds(): string[] {
     .sort();
 }
 
-/** The project's own stack.json, or the default preset for projects made before stacks existed. */
+/**
+ * The project's own stack.json as committed, or the default preset for projects made before stacks existed.
+ * It is read from HEAD, never the working tree: the program the builder wrote runs with access to the project
+ * folder, and neither the write hook nor the git guard sees what it does while it runs. The host commits
+ * stack.json only when it writes it itself (a preset, or the stack you approved); see `Git.commitAll`.
+ */
 export function loadStack(projectDir: string): StackManifest {
-  const file = path.join(projectDir, 'stack.json');
-  if (!fs.existsSync(file)) return loadPreset(DEFAULT_PRESET);
-  return StackManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const head = spawnSync('git', ['show', 'HEAD:stack.json'], { cwd: projectDir, encoding: 'utf8', windowsHide: true });
+  if (head.status === 0) return StackManifestSchema.parse(JSON.parse(head.stdout));
+  if (!fs.existsSync(path.join(projectDir, 'stack.json'))) return loadPreset(DEFAULT_PRESET);
+  throw new Error('stack.json is not committed, so the host will not use it. Commit it in the project\'s git repository if you wrote it yourself.');
 }
 
 // ---------- placeholders ----------

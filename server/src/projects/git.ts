@@ -18,11 +18,20 @@ export class Git {
     await this.run(['config', 'core.autocrlf', 'false']);
   }
 
-  /** Stages everything and commits. Returns the new commit hash, or undefined if nothing changed. */
-  async commitAll(message: string): Promise<string | undefined> {
+  /**
+   * Stages everything and commits. Returns the new commit hash, or undefined if nothing changed.
+   * stack.json is left out unless `withStack` is set (only where the host has just written it itself),
+   * so a change to it in the working tree never reaches HEAD, which is where the host reads it from.
+   */
+  async commitAll(message: string, { withStack = false } = {}): Promise<string | undefined> {
     await this.run(['add', '-A']);
-    const status = await this.run(['status', '--porcelain']);
-    if (!status.stdout.trim()) return undefined;
+    if (!withStack) {
+      // back to what HEAD has (or untracked when HEAD has none); before the first commit there is no HEAD
+      const reset = await this.run(['reset', '-q', '--', 'stack.json'], true);
+      if (reset.code !== 0) await this.run(['rm', '--cached', '-q', '--ignore-unmatch', '--', 'stack.json'], true);
+    }
+    const staged = await this.run(['diff', '--cached', '--quiet'], true);
+    if (staged.code === 0) return undefined;
     await this.run(['commit', '-q', '-m', message]);
     return this.head();
   }

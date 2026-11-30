@@ -206,7 +206,8 @@ export class Project {
     const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8').split(/\r?\n/).filter(Boolean) : [];
     const add = m.ignore.filter(g => !have.includes(g));
     if (add.length) fs.writeFileSync(gi, [...have, ...add].join('\n') + '\n');
-    this.stackCache = undefined;
+    // the stack is read from HEAD, and the commit follows in the orchestrator's queue
+    this.stackCache = m;
   }
 
   private addOutput(proc: string, text: string) {
@@ -425,7 +426,7 @@ class ProjectRegistry {
     this.map.set(name, p);
     await p.git.init();
     p.append({ type: 'project_created', name, template: 'prototype' });
-    await p.git.commitAll('iter-0: project template');
+    await p.git.commitAll('iter-0: project template', { withStack: true });
     p.setPhase('starting', 'Installing dependencies');
     this.broadcastList();
 
