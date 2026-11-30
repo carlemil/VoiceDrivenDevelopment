@@ -61,3 +61,16 @@ About 0.76 USD and 2.5 minutes of wall-clock for the whole loop, excluding proje
 - `npm run typecheck` checks all workspaces.
 - `npm run smoke` drives the host UI with Playwright against the fake builder (`TDD_FAKE_BUILDER=1`) on its own ports (4820/4821, prototypes from 4960) and projects folder (`.tmp/smoke-projects`). It covers USER-GUIDE sections 4-9: create, interview, verify, tests, refactor with an untouched `tests/`, rename with a locator repair. About 1.5 minutes on this machine (first run longer: npm install and Playwright browser download).
 - The fake builder's turns are in `server/fixtures/fake-builder/todo/<mode>-<n>/`; its counter is `tdd/fake-turns.json` in the project.
+
+## First real run on a non-web stack (2026-11-30, Python 3.14 + tkinter)
+
+Project `tk-counter`, created with "Let the builder choose": "a small desktop window app in Python with tkinter: a counter with + and − buttons, tests headless".
+
+- **Stack it chose:** plain Python and tkinter, nothing to install. The logic lives in a controller that never imports tkinter, and the window only draws the controller's list of widgets. Tests use unittest through a host-locked `AppDriver` (a test port), and a small runner prints TAP. Preview `window`; `python -m compileall` as the check; locators are module constants with widget ids; `tests/contracts/handles.json` holds the widget ids.
+- **Time and cost:** setup 0.70 USD (two calls, 86 s), build 0.14 USD (23 s), tests for 3 claims 0.16 USD (29 s), refactor build 0.24 USD (26 s), test for 1 claim 0.13 USD (42 s). About 1.37 USD for the whole loop.
+- **What the trial caught:**
+  - The host's full-suite run passed an empty `${files}`. `node --test` then finds tests by itself (so the CLI smoke test passed), but this TAP runner ran none: "0 passed, 0 failed" after a build. The suite now names every test file.
+  - The program's `print()` was buffered because the host reads it through a pipe, so the Output panel stayed empty until exit. Verification caught it (claim rejected, next build flushed). The setup prompt now asks for unbuffered output.
+  - The refactor build proposed a "behaviour unchanged" claim; the build prompt now says a pure refactor makes no claims.
+  - The build did not add new widget ids to `handles.json` although the prompt and the stack notes ask for it. Not fixed; the host does not enforce that used handles are listed.
+- **Not covered:** a locator repair (the ids are protected by the contract, so ordinary text changes don't break tests), and a stack whose tools have to be installed.

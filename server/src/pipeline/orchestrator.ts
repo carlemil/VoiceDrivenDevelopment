@@ -603,7 +603,8 @@ export class Orchestrator {
     if (!specs.length) return [];
     this.p.setPhase('running_tests', `Running ${specs.length} test file${specs.length > 1 ? 's' : ''}`);
     const runId = `tests-${Date.now().toString(36)}`;
-    const run = await withTestInstance(this.p, inst => runTests(this.p, inst, [], l => this.p.progress(runId, 'info', l)));
+    // name every file: a runner given no files may run none (it is not always one that discovers them)
+    const run = await withTestInstance(this.p, inst => runTests(this.p, inst, specs, l => this.p.progress(runId, 'info', l)));
     this.p.append({ type: 'test_run', runId, trigger, results: run.results, error: run.error });
     return run.results;
   }

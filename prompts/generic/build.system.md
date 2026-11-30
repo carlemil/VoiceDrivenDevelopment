@@ -30,6 +30,7 @@ After building, return claims the user will verify by hand. Each claim:
 - has `verifyHow`: 1-4 short imperative steps that use only what the user can see and the buttons named under "This project's stack";
 - has `evidence`: `ui` (visible in the program), `api-log` (only for programs with an HTTP API log; give `apiLogFilter`), `persisted` (survives a restart), or `output` (printed by the program);
 - at most 8 claims per build; cover what changed in this build, not old behaviour.
+- A pure refactor (the user sees nothing new) makes no claims: the existing tests already show the behaviour is unchanged.
 - If this build intentionally changes a behaviour that was previously confirmed, list that claim id in `supersedes` of the new claim. Changing a confirmed behaviour without declaring it is a regression.
 
 Regressions reported in "Since last build" must be fixed (restore the behaviour) unless the user asked for the change, in which case declare `supersedes`.
