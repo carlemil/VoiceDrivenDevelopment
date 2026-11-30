@@ -99,6 +99,17 @@ export default function App() {
 
   useEffect(() => setApiFilter(undefined), [project]);
 
+  async function deleteProject() {
+    if (!project) return;
+    if (!confirm(`Delete ${project}?\n\nIts folder moves to .projects/.deleted, so you can move it back if you change your mind.`)) return;
+    try {
+      await post(`/api/projects/${encodeURIComponent(project)}/delete`);
+      location.hash = '';
+    } catch (err) {
+      alert(`Could not delete ${project}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   const showApi = (c: Claim) => {
     if (!c.apiLogFilter) return;
     setApiFilter({ ...c.apiLogFilter, label: c.id });
@@ -155,7 +166,7 @@ export default function App() {
               host={host.host}
               connected={host.connected}
               layout={!!(project && s)}
-              projects={{ names: host.projects.map(p => p.name), current: project, onOpen: setProject, onCreate: () => openNewProject.current?.() }}
+              projects={{ names: host.projects.map(p => p.name), current: project, onOpen: setProject, onCreate: () => openNewProject.current?.(), onDelete: deleteProject }}
               actions={s ? prototypeMenuItems(proto, host.reload) : []}
             />
           </div>

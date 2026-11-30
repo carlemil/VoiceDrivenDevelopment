@@ -634,6 +634,11 @@ export function busyProjectNames(): string[] {
   return [...orchestrators.entries()].filter(([, o]) => o.busy).map(([name]) => name);
 }
 
+/** Drops a project's orchestrator (its project is being deleted). */
+export function forgetOrchestrator(name: string) {
+  orchestrators.delete(name);
+}
+
 export function orchestratorFor(p: Project): Orchestrator {
   let o = orchestrators.get(p.name);
   if (!o) {

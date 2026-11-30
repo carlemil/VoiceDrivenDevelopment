@@ -74,6 +74,9 @@ app.post<{ Body: { name?: string } }>('/api/projects', async (req, reply) => {
   return p.state();
 });
 
+/** Moves the project to .projects/.deleted (not erased). 409 while it is in the middle of a step. */
+app.post<{ Params: { name: string } }>('/api/projects/:name/delete', async (req) => ({ ok: true, movedTo: await projects.remove(req.params.name) }));
+
 app.get<{ Params: { name: string } }>('/api/projects/:name/state', async (req) => projects.get(req.params.name).state());
 
 app.get<{ Params: { name: string }; Querystring: { since?: string } }>('/api/projects/:name/log', async (req) =>
