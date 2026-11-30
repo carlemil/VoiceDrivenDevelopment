@@ -17,7 +17,11 @@ export function stackSection(mode: Mode, m: StackManifest): string {
   if (buttons.length) lines.push(`- Buttons the user has: ${buttons.join(', ')}.`);
   if (mode === 'build') {
     lines.push(`- You may write: ${list([...m.paths.app, ...m.paths.contracts])}.`);
-    lines.push(m.dependencies ? `- The host manages \`${m.dependencies.file}\`; list new packages in \`dependencies\`.` : '- The host manages no package list; leave `dependencies` empty.');
+    lines.push(!m.dependencies
+      ? '- The host manages no package list; leave `dependencies` empty.'
+      : m.dependencies.format === 'requirements'
+        ? `- The host manages \`${m.dependencies.file}\` (never edit it). To add a package, list it in \`dependencies\`: \`name\` as on PyPI (extras allowed, e.g. \`uvicorn[standard]\`), \`version\` a pip specifier such as \`>=3.5,<4\`, no \`workspace\`. The host adds it and reinstalls before checking your build.`
+        : `- The host manages \`${m.dependencies.file}\` (never edit it). To add a package, list it in \`dependencies\` (\`name\`, \`version\` range, \`dev\` for tooling, no \`workspace\`). The host adds it and reinstalls before checking your build.`);
     lines.push(`- After every build the host runs ${m.checkName}; its errors come back to you.`);
   } else {
     lines.push(`- Test files: ${list(m.test.files)}; you may write ${list(m.paths.tests)}.`);

@@ -107,7 +107,11 @@ export const StackManifestSchema = z.object({
     once: z.array(CommandSchema).default([]),
   }).default({ steps: [], once: [] }),
   /** Package list the builder may extend through its answer; the host edits the file and installs. */
-  dependencies: z.object({ format: z.literal('npm'), file: z.string() }).optional(),
+  /**
+   * npm: a package.json (dependencies / devDependencies). requirements: one requirement per line, as pip's
+   * requirements.txt. The host owns the file (the guard never reverts its edits) and runs install.steps after adding.
+   */
+  dependencies: z.object({ format: z.enum(['npm', 'requirements']), file: z.string() }).optional(),
   /** Compile or static checks after every build; their output goes back to the builder. */
   check: z.array(CommandSchema).default([]),
   /** Same, over the tests after they are written. */

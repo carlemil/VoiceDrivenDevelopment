@@ -27,10 +27,14 @@ export const ProposedDecisionSchema = z.object({
   kind: z.enum(['requirement', 'constraint', 'assumption']),
 });
 
+/** A package the builder asks the host to add to the stack's package list (npm package.json, pip requirements). */
 export const DependencySchema = z.object({
-  workspace: z.enum(['app/web', 'app/api']),
-  name: z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/, 'npm package name'),
-  version: z.string().optional(),
+  /** Web preset only: which package the dependency belongs to. */
+  workspace: z.enum(['app/web', 'app/api']).optional(),
+  /** npm name (optionally @scope/), or a PyPI name, optionally with extras: "Markdown", "uvicorn[standard]". */
+  name: z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[A-Za-z0-9][A-Za-z0-9-._~]*(\[[A-Za-z0-9-._,]+\])?$/, 'package name'),
+  /** npm range ("^5.1.0") or pip specifier (">=3.5,<4"); a bare version means exactly that one. */
+  version: z.string().regex(/^[^\r\n#;]*$/, 'one line, no comments').optional(),
   dev: z.boolean().optional(),
 });
 export type Dependency = z.infer<typeof DependencySchema>;

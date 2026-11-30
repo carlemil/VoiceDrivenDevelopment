@@ -18,6 +18,7 @@ import {
   RECOVER_PROMPT, schemaFor, setupPrompt, stackRejectedPrompt, testAuthorPrompt, testRepairPrompt,
 } from '../builder/prompts.ts';
 import { observe, runTests, testFiles, withTestInstance } from './testRun.ts';
+import { addNpm, addRequirements } from './dependencies.ts';
 import { contractHandles, lintClaimTests, unlistedHandles } from './lint.ts';
 import { matchAny, policyFrom, setupPolicy, type WritePolicy } from '../../../hooks/rules.mjs';
 import { prepare } from '../stack/manifest.ts';
@@ -311,7 +312,11 @@ export class Orchestrator {
 
   /** Which files a run may write: anything but the host's files in setup, else what the stack allows. */
   private policy(mode: Mode): WritePolicy {
-    return mode === 'setup' ? setupPolicy() : policyFrom(this.p.stack.paths);
+    if (mode === 'setup') return setupPolicy();
+    const policy = policyFrom(this.p.stack.paths);
+    // The host edits the package list itself (addDependencies); the guard must not revert that.
+    const dep = this.p.stack.dependencies?.file;
+    return dep ? { ...policy, hostManaged: [...policy.hostManaged, dep] } : policy;
   }
 
   private async guard(mode: Mode, runId: string) {
@@ -572,14 +577,12 @@ export class Orchestrator {
       return;
     }
     const file = path.join(this.p.dir, dep.file);
-    const pkg = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, string>>;
-    for (const d of deps) {
-      const key = d.dev ? 'devDependencies' : 'dependencies';
-      pkg[key] ??= {};
-      if (!pkg[key][d.name]) pkg[key][d.name] = d.version ?? 'latest';
+    const added = dep.format === 'requirements' ? addRequirements(file, deps) : addNpm(file, deps);
+    if (!added.length) {
+      this.p.progress(runId, 'info', `Packages already listed in ${dep.file}: ${deps.map(d => d.name).join(', ')}`);
+      return;
     }
-    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
-    this.p.progress(runId, 'info', `Adding packages: ${deps.map(d => d.name).join(', ')}`);
+    this.p.progress(runId, 'info', `Adding packages to ${dep.file}: ${added.join(', ')}`);
     await this.p.install(runId);
   }
 
