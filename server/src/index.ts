@@ -8,6 +8,10 @@ import { hub } from './ws.ts';
 import { projects } from './projects/manager.ts';
 import { registerPipelineRoutes } from './pipeline/routes.ts';
 import { hostStatus, requestRestart, setAutoRestart, startRestartWatcher } from './hostRestart.ts';
+import { refreshPath } from './stack/validate.ts';
+
+// the PATH this process started with may be stale or missing standard folders; see refreshPath
+refreshPath();
 
 const app = Fastify({ logger: { level: process.env.TDD_LOG_LEVEL ?? 'warn' }, bodyLimit: 1024 * 1024 });
 

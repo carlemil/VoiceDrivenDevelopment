@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { MissingTool, StackCommand, StackManifest } from '@tdd/shared';
 import { globToRegExp } from '../../../hooks/rules.mjs';
@@ -120,9 +121,14 @@ export function refreshPath() {
   };
   const machine = read('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment');
   const user = read('HKCU\\Environment');
+  // Windows puts app execution aliases (winget, Store apps) in %LOCALAPPDATA%\Microsoft\WindowsApps and adds it
+  // to a new user's PATH, but an edited PATH often loses it; without it an install with winget cannot start
+  const aliases = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps') : '';
   const parts = [...machine.split(';'), ...user.split(';'), ...(process.env.Path ?? process.env.PATH ?? '').split(';')]
     .map(s => s.trim()).filter(Boolean);
-  const merged = [...new Set(parts)].join(';');
+  if (aliases && fs.existsSync(aliases)) parts.push(aliases);
+  const seen = new Set<string>();
+  const merged = parts.filter(s => { const k = s.replace(/[\\/]+$/, '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).join(';');
   process.env.Path = merged;
   process.env.PATH = merged;
 }
