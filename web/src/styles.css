@@ -236,7 +236,7 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .activity-queued { flex: none; position: relative; }
 .activity-queued summary { cursor: pointer; list-style: none; padding: 2px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .activity-queued summary::-webkit-details-marker { display: none; }
-.activity-queued[open] ol { position: absolute; right: 0; top: calc(100% + 6px); width: min(480px, 80vw); max-height: 50vh; overflow: auto; margin: 0; padding: 8px 12px 8px 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .15); color: var(--text); }
+.activity-queued[open] ol { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); width: min(480px, 80vw); max-height: 50vh; overflow: auto; margin: 0; padding: 8px 12px 8px 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .15); color: var(--text); }
 .activity-queued li { white-space: pre-wrap; }
 .activity-queued li + li { margin-top: 6px; }
 
