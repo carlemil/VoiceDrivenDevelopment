@@ -45,6 +45,8 @@ export const ClaimSchema = z.object({
   apiLogFilter: ApiLogFilterSchema.optional(),
   supersedes: z.array(ClaimIdSchema),
   status: ClaimStatusSchema,
+  /** Why the host last changed the status, when it said (for example which test still fails). */
+  statusReason: z.string().optional(),
   verdict: VerdictSchema.optional(),
   testFiles: z.array(z.string()),
   decisionIds: z.array(z.string()),

@@ -465,7 +465,49 @@ export class Orchestrator {
     const runId = `tests-${Date.now().toString(36)}`;
     const run = await withTestInstance(this.p, inst => runPlaywright(this.p, inst, [], l => this.p.progress(runId, 'info', l)));
     this.p.append({ type: 'test_run', runId, trigger, results: run.results, error: run.error });
+    if (!run.error) this.recoverUnwritten(run.results);
     return run.results;
+  }
+
+  /**
+   * A test that failed when it was written can pass later, typically once a build gave the test port what it
+   * lacked. A full-suite run where every result of such a claim passed makes it tested; one where some still
+   * fail keeps the status, with the first failing title as the reason.
+   */
+  private recoverUnwritten(results: TestResult[]) {
+    for (const c of Object.values(this.p.state().claims)) {
+      if (c.status !== 'test_failed_at_authoring' || !c.testFiles.length) continue;
+      const mine = results.filter(r => r.claimId === c.id);
+      if (!mine.length) continue;
+      const notPassed = mine.find(r => r.status !== 'passed');
+      if (!notPassed) this.status(c.id, 'tested', 'its test passes now');
+      else {
+        const reason = `still ${notPassed.status}: ${notPassed.title}`;
+        if (c.statusReason !== reason) this.status(c.id, 'test_failed_at_authoring', reason);
+      }
+    }
+  }
+
+  /**
+   * You asked for these claims' tests to be written again: remove the tests that never passed and put the
+   * claims back to confirmed, so the next step writes new ones against the program as it is now.
+   */
+  rewriteTests(claimIds: string[]) {
+    const claims = this.p.state().claims;
+    const stuck = claimIds.map(id => claims[id]).filter((c): c is Claim => Boolean(c));
+    if (!stuck.length || stuck.length !== claimIds.length) throw new HttpError(404, 'no such claim');
+    const wrong = stuck.filter(c => c.status !== 'test_failed_at_authoring');
+    if (wrong.length) throw new HttpError(409, `only a test that could not be written can be written again (${wrong.map(c => c.id).join(', ')})`);
+    this.enqueue(async () => {
+      for (const c of stuck) {
+        const files = c.testFiles.filter(f => fs.existsSync(path.join(this.p.dir, f)));
+        for (const f of files) fs.rmSync(path.join(this.p.dir, f), { force: true });
+        if (c.testFiles.length) this.p.append({ type: 'test_removed', claimId: c.id, files: c.testFiles, reason: 'you asked for the test to be written again' });
+        this.status(c.id, 'confirmed', 'you asked for the test to be written again');
+      }
+      await this.p.git.commitAll(`tests: remove ${stuck.map(c => c.id).join(' ')} to write them again`);
+      // advance() now finds them confirmed without tests and writes them in one test-author run
+    });
   }
 
   /** After a build: run the existing suite and sort every failure into superseded, repairable or regressed. */

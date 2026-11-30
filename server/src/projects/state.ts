@@ -71,7 +71,7 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
       }
       case 'claim_status': {
         const c = s.claims[e.claimId];
-        if (c) c.status = e.status;
+        if (c) { c.status = e.status; c.statusReason = e.reason; }
         break;
       }
       case 'decision': {

@@ -261,6 +261,8 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .round-steps .step-failed { color: var(--bad); }
 .round-steps .step-failed::before { background: var(--bad); }
 @keyframes rail-pulse { 50% { opacity: .4; } }
+.badge-working { animation: rail-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .badge-working { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .round-steps .step-working::before { animation: none; } }
 
 /* ---------- host restart ---------- */
