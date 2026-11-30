@@ -116,9 +116,34 @@ export function findOnPath(cmd: string): string | null {
   const hits = (r.status === 0 ? r.stdout : '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   // a real executable before a .cmd/.bat shim, and never a bare extension-less file on Windows
   const rank = (p: string) => (/\.exe$/i.test(p) ? 0 : /\.(cmd|bat)$/i.test(p) ? 1 : process.platform === 'win32' ? 3 : 0);
-  const best = hits.filter(h => rank(h) < 3).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  const best = hits.filter(h => rank(h) < 3).sort((a, b) => rank(a) - rank(b))[0] ?? findWingetPortable(cmd);
   pathCache.set(cmd, best);
   return best;
+}
+
+/**
+ * winget installs some programs as "portable" packages: it unpacks them into
+ * %LOCALAPPDATA%\Microsoft\WinGet\Packages\<id>\ and puts that folder on PATH, but the program keeps its release
+ * name (Godot_v4.7.2-stable_win64.exe), so "godot" is never found. Look there for an .exe named after the command
+ * (godot.exe, Godot_v4….exe, godot-cli.exe), preferring a console build, whose output the host can read.
+ */
+function findWingetPortable(cmd: string): string | null {
+  if (process.platform !== 'win32' || !process.env.LOCALAPPDATA || !/^[\w.-]+$/.test(cmd)) return null;
+  const root = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Packages');
+  const name = new RegExp(`^${cmd.replace(/[.-]/g, '\\$&')}(?:[_.-][^\\\\/]*)?\\.exe$`, 'i');
+  const hits: string[] = [];
+  const scan = (dir: string, depth: number) => {
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isFile() && name.test(e.name)) hits.push(full);
+      else if (e.isDirectory() && depth > 0) scan(full, depth - 1);
+    }
+  };
+  scan(root, 2);
+  const score = (p: string) => (/console/i.test(path.basename(p)) ? 0 : 1);
+  return hits.sort((a, b) => score(a) - score(b) || a.localeCompare(b))[0] ?? null;
 }
 
 /** Quotes one argument for cmd.exe /s /c "…". */

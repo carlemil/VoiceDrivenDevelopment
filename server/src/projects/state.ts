@@ -144,7 +144,7 @@ Proposed stack: ${e.manifest.name}. Review it and approve it before anything run
         }
         break;
       case 'tool_install':
-        say(e, 'host', e.ok ? `The installer for ${e.cmd} finished.` : `The installer for ${e.cmd} failed: ${e.detail}`);
+        say(e, 'host', e.ok ? `${e.cmd} is installed.` : `The installer for ${e.cmd} failed: ${e.detail}`);
         break;
       case 'note':
         say(e, 'host', e.text);

@@ -21,7 +21,7 @@ import { observe, runTests, testFiles, withTestInstance } from './testRun.ts';
 import { addNpm, addRequirements } from './dependencies.ts';
 import { contractHandles, lintClaimTests, unlistedHandles } from './lint.ts';
 import { matchAny, policyFrom, setupPolicy, type WritePolicy } from '../../../hooks/rules.mjs';
-import { prepare } from '../stack/manifest.ts';
+import { findOnPath, prepare } from '../stack/manifest.ts';
 import { hashManifest, missingTools, refreshPath, validateManifest } from '../stack/validate.ts';
 import { systemPromptFile } from '../stack/prompt.ts';
 import type { StackInstance } from '../runtime/instance.ts';
@@ -432,6 +432,11 @@ export class Orchestrator {
       } catch (err) {
         detail = err instanceof Error ? err.message : String(err);
       }
+      // what counts is whether the program is there now, not the installer's exit code: winget, for one, exits
+      // non-zero when the package is already installed and has no upgrade
+      refreshPath();
+      const found = findOnPath(tool.cmd);
+      if (found) { ok = true; detail = found; }
       p.append({ type: 'tool_install', cmd: tool.cmd, ok, detail: detail.slice(0, 500) });
     }
     // an installer's exit code is not proof: look the programs up again on the refreshed PATH
