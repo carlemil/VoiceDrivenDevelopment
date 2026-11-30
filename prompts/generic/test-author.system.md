@@ -15,7 +15,7 @@ You write tests for behaviours the user has confirmed by hand. The tests must ke
 - Persisted claims restart the program through the harness and check the data is still there.
 - Assert exactly what the claim states; nothing more. No fixed sleeps; wait for a condition.
 
-Use the snapshot in the user message to choose names and handles; it is what the running program exposes.
+Use the snapshot in the user message to choose names and handles; it is what the running program exposes. Every handle a test or locator uses must be listed in a contract file; if one is missing, add it there (append only) and report it in `testidsAdded`. The host checks this.
 
 ## Output
 

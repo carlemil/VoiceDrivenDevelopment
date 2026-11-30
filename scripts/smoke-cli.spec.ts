@@ -16,6 +16,8 @@ async function say(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
+const contract = (): Record<string, string> => JSON.parse(fs.readFileSync(path.join(projectDir, 'tests', 'contracts', 'commands.json'), 'utf8'));
+
 function logEvents(): { type: string; [k: string]: unknown }[] {
   return fs.readFileSync(path.join(projectDir, 'tdd', 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
 }
@@ -73,6 +75,10 @@ test('let the builder choose a CLI stack, then verify, test, refactor and repair
   const results = page.getByRole('list', { name: 'Test results' });
   await expect(results.getByRole('listitem')).toHaveCount(2);
   await expect(results.getByText('passed')).toHaveCount(2);
+  // the build left "--version" out of the contract; the handle lint sent C-0002's test back, and the author listed it
+  expect(fs.readdirSync(path.join(projectDir, 'tdd', 'runs')).some(f =>
+    fs.readFileSync(path.join(projectDir, 'tdd', 'runs', f), 'utf8').includes('handle \\"--version\\" is not listed in tests/contracts/commands.json'))).toBe(true);
+  expect(Object.keys(contract())).toEqual(['hello', 'greet', '--version']);
   const testsCommit = git('rev-parse', 'HEAD').trim();
 
   // refactor: tests stay green and untouched
@@ -87,6 +93,7 @@ test('let the builder choose a CLI stack, then verify, test, refactor and repair
   await say(page, 'Call the greet command hi instead');
   await expect(page.getByRole('button', { name: 'Accept repair C-0001' })).toBeVisible();
   await expect(page.getByLabel('Repair diff C-0001')).toContainText("['hi', name]");
+  expect(Object.keys(contract())).toContain('hi');
   await page.getByRole('button', { name: 'Accept repair C-0001' }).click();
   await expect(phase(page)).toContainText('Waiting for your verdicts');
   await expect(results.getByText('passed')).toHaveCount(2);

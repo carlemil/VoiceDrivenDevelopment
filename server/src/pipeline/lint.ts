@@ -31,6 +31,7 @@ export function lintClaimTests(projectDir: string, stack: StackManifest, claim: 
   const importRe = lint.importPattern ? new RegExp(lint.importPattern, 'g') : undefined;
   const allow = lint.importAllow.map(p => new RegExp(withClaim(p, claim.id)));
   const deny = lint.importDeny.map(p => new RegExp(withClaim(p, claim.id)));
+  const handles = contractHandles(projectDir, stack);
   const applies = (r: { in?: string; evidence?: string }, kind: string) =>
     (!r.in || r.in === 'all' || r.in === kind) && (!r.evidence || r.evidence === claim.evidence);
 
@@ -49,6 +50,7 @@ export function lintClaimTests(projectDir: string, stack: StackManifest, claim: 
         if (!ok || deny.some(re => re.test(imp))) problems.push(`${f.rel}: import "${imp}" is not allowed`);
       }
     }
+    problems.push(...unlistedHandles(stack, handles, f.rel, f.src));
     for (const r of lint.forbidden) if (applies(r, f.kind) && new RegExp(r.pattern).test(f.src)) problems.push(`${f.rel}: ${r.why}`);
     for (const r of lint.required) if (applies(r, f.kind) && !new RegExp(r.pattern).test(f.src)) problems.push(`${f.rel}: ${r.why}`);
   }
@@ -61,4 +63,29 @@ export function lintClaimTests(projectDir: string, stack: StackManifest, claim: 
     problems.push(`${specFile}: the test's name must start with [${claim.id}]`);
   }
   return [...new Set(problems)];
+}
+
+/** Every key (at any depth) and string value in the stack's contract files: the handles tests may rely on. */
+export function contractHandles(projectDir: string, stack: StackManifest): Set<string> {
+  const out = new Set<string>();
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') out.add(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { out.add(k); walk(x); }
+  };
+  for (const rel of stack.paths.contracts) {
+    try { walk(JSON.parse(fs.readFileSync(path.join(projectDir, rel), 'utf8'))); } catch { /* missing or not JSON */ }
+  }
+  return out;
+}
+
+/** Handles (found by lint.handlePattern) that a test or locator file uses but no contract file lists. */
+export function unlistedHandles(stack: StackManifest, handles: Set<string>, rel: string, src: string): string[] {
+  if (!stack.lint.handlePattern) return [];
+  const where = stack.paths.contracts.join(', ');
+  const used = [...src.matchAll(new RegExp(stack.lint.handlePattern, 'g'))]
+    .map(m => m.groups?.handle ?? m.slice(1).find(Boolean))
+    .filter((h): h is string => !!h);
+  return [...new Set(used)].filter(h => !handles.has(h))
+    .map(h => `${rel}: handle "${h}" is not listed in ${where}; add it there (append only) so a rename can't silently break the test`);
 }

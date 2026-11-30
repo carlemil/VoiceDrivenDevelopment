@@ -29,6 +29,7 @@
   ],
   "dependencies": [],
   "changedFiles": [
-    "src/cli.js"
+    "src/cli.js",
+    "tests/contracts/commands.json"
   ]
 }

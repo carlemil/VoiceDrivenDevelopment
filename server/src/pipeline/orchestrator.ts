@@ -18,7 +18,7 @@ import {
   RECOVER_PROMPT, schemaFor, setupPrompt, stackRejectedPrompt, testAuthorPrompt, testRepairPrompt,
 } from '../builder/prompts.ts';
 import { observe, runTests, testFiles, withTestInstance } from './testRun.ts';
-import { lintClaimTests } from './lint.ts';
+import { contractHandles, lintClaimTests, unlistedHandles } from './lint.ts';
 import { matchAny, policyFrom, setupPolicy, type WritePolicy } from '../../../hooks/rules.mjs';
 import { prepare } from '../stack/manifest.ts';
 import { hashManifest, missingTools, refreshPath, validateManifest } from '../stack/validate.ts';
@@ -666,6 +666,14 @@ export class Orchestrator {
     if (out.cannotRepair || !out.changed || !changed.length) {
       await this.p.git.revert(changed);
       this.status(claim.id, 'regressed', out.cannotRepair ? `${out.cannotRepair.reason}: ${out.cannotRepair.detail}` : 'the test fails and no locator change fixes it');
+      return;
+    }
+    // a repair may not edit the contract, so it may only switch to handles already listed there
+    const handles = contractHandles(this.p.dir, stack);
+    const unlisted = changed.flatMap(f => unlistedHandles(stack, handles, f, read(f)));
+    if (unlisted.length) {
+      await this.p.git.revert(changed);
+      this.status(claim.id, 'regressed', `the locator repair uses handles that are not in the contract: ${unlisted.join('; ')}`);
       return;
     }
     const rerun = await runTests(this.p, inst, [specFile]);

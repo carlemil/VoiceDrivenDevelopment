@@ -87,6 +87,8 @@ export function validateManifest(m: StackManifest): string[] {
   regex('lint.importPattern', m.lint.importPattern);
   m.lint.importAllow.forEach((p, i) => regex(`lint.importAllow[${i}]`, p));
   m.lint.importDeny.forEach((p, i) => regex(`lint.importDeny[${i}]`, p));
+  regex('lint.handlePattern', m.lint.handlePattern);
+  if (m.lint.handlePattern && !m.paths.contracts.length) problems.push('lint.handlePattern needs a contract file in paths.contracts to check handles against');
   m.lint.forbidden.forEach((r, i) => regex(`lint.forbidden[${i}]`, r.pattern));
   m.lint.required.forEach((r, i) => regex(`lint.required[${i}]`, r.pattern));
   m.ignore.forEach((g, i) => {

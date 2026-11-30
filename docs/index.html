@@ -175,7 +175,7 @@
       <div class="card"><h3>So did the trial itself</h3><p>The host’s full test run named no test files. Node’s runner finds them anyway, so the fake-builder tests passed, but this runner ran none. The host now names every test file.</p></div>
       <div class="card"><h3>Refactor, tests untouched</h3><p>After a refactor all tests stayed green with no changes to them. One prompt fix came out of it: a pure refactor makes no new claims, since the existing tests already show nothing changed.</p></div>
       <div class="card"><h3>Time and cost</h3><p>About 1.37 USD for the whole loop. Setup was the biggest part (0.70 USD, 86 s). Each build or test round after that took 23–42 s and 0.13–0.24 USD.</p></div>
-      <div class="card"><h3>Still open</h3><p>A real locator repair and a stack whose tools must be installed first were not exercised. The host does not yet check that every handle a test uses is in the stack’s contract file.</p></div>
+      <div class="card"><h3>Handles now protected</h3><p>New widget ids never reached the contract file: the guard rejected every change to it because the file was nested. Contracts may now grow at any depth, and the host checks that every handle a test uses is listed there. A real locator repair and a stack whose tools must be installed first are still untried.</p></div>
     </div>
     <p class="caption">Full notes: <a href="https://github.com/carlemil/VoiceDrivenDevelopment/blob/main/docs/HOST-NOTES.md">docs/HOST-NOTES.md</a>.</p>
   </div>

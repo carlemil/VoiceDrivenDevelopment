@@ -67,6 +67,7 @@
     "importPattern": "(?:import|export)[^'\"]*?from\\s*['\"]([^'\"]+)['\"]|import\\s*\\(\\s*['\"]([^'\"]+)['\"]\\s*\\)",
     "importAllow": ["^@playwright/test$", "^zod$", "^\\.\\./fixtures/[a-z]+$", "^\\.\\./locators/${claimId}$", "contracts/testids\\.json$"],
     "importDeny": ["(^|/)app/"],
+    "handlePattern": "getByTestId\\(\\s*(?:\\w+\\.([\\w$]+)|\\w+\\[\\s*['\"]([^'\"]+)['\"]\\s*\\]|['\"`]([^'\"`]+)['\"`])",
     "forbidden": [
       { "pattern": "\\.locator\\s*\\(", "why": "uses .locator(...) (CSS/XPath); use getByRole/getByLabel/getByText/getByTestId" },
       { "pattern": "\\$\\$?\\s*\\(", "why": "uses page.$ / $$ selectors" },

@@ -66,6 +66,9 @@
         "tests/locators/**"
       ],
       "locatorFile": "tests/locators/${claimId}.js",
+      "contracts": [
+        "tests/contracts/commands.json"
+      ],
       "never": [
         "package.json"
       ]
@@ -75,7 +78,7 @@
     ],
     "notes": {
       "build": "The program is src/cli.js, run with Node. It reads its arguments and prints one line per result.",
-      "tests": "Tests use node:test and run the program through tests/harness/run.js, which returns its stdout and exit code. A claim's test takes the command words it types from tests/locators/<claim id>.js, so a renamed command is a locator repair.",
+      "tests": "Tests use node:test and run the program through tests/harness/run.js, which returns its stdout and exit code. A claim's test takes the command words it types from tests/locators/<claim id>.js, so a renamed command is a locator repair. Every command word a test types is listed in tests/contracts/commands.json.",
       "repair": "A locator is the list of command-line words a test passes to the program."
     },
     "observe": {
@@ -92,13 +95,15 @@
         "^node:",
         "^\\.\\./harness/run\\.js$",
         "^\\.\\./locators/${claimId}\\.js$"
-      ]
+      ],
+      "handlePattern": "\\[\\s*'([^']+)'|\\brun\\(\\s*'([^']+)'"
     }
   },
   "changedFiles": [
     "package.json",
     "src/cli.js",
     "tests/harness/run.js",
+    "tests/contracts/commands.json",
     "tests/smoke.test.js"
   ]
 }

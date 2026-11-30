@@ -78,7 +78,7 @@ The web stack (Vite + React, Express, Playwright) is now just a preset, [`preset
 - What you approved is exactly what runs: the approval names the proposal's hash, and the host writes `stack.json` itself.
 - A program that opens its own window gets **Run** and **Stop** buttons; one without a web page shows its output in the Prototype panel.
 
-Tests work the same way on every stack: the stack's test runner writes a JUnit XML or TAP report, and each result is matched to its claim by the `[C-0001]` at the start of the test's name. One test file per claim, tests that never name the program's own files, locator files that are the only thing a repair may change, an append-only contract of stable handles and a harness that is locked after setup are checked by the host for any language. `npm run smoke` covers this with a Node command-line stack as well as the web preset. A real run on a non-web stack, such as a Godot game, is still to come.
+Tests work the same way on every stack: the stack's test runner writes a JUnit XML or TAP report, and each result is matched to its claim by the `[C-0001]` at the start of the test's name. One test file per claim, tests that never name the program's own files, locator files that are the only thing a repair may change, an append-only contract of stable handles (with `lint.handlePattern`, every handle a test uses must be listed there) and a harness that is locked after setup are checked by the host for any language. `npm run smoke` covers this with a Node command-line stack as well as the web preset. The first real run on a non-web stack (Python + tkinter) is written up in [docs/HOST-NOTES.md](docs/HOST-NOTES.md).
 
 ## Quick start
 

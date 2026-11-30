@@ -144,6 +144,11 @@ export const StackManifestSchema = z.object({
     importAllow: z.array(z.string()).default([]),
     /** Imports matching these are always refused. */
     importDeny: z.array(z.string()).default([]),
+    /**
+     * Finds the stable handles a test or locator uses (test ids, widget ids, state keys); the named group "handle"
+     * (or the first non-empty group) must be listed in a contract file, as a key at any depth or a string value.
+     */
+    handlePattern: z.string().optional(),
     forbidden: z.array(LintRuleSchema).default([]),
     required: z.array(LintRuleSchema).default([]),
   }).default({ importAllow: [], importDeny: [], forbidden: [], required: [] }),

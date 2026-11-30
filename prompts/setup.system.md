@@ -33,7 +33,8 @@ The host writes `stack.json`, `CLAUDE.md` and `.gitignore` itself; never write t
 - `paths`: `app` (what build mode may write), `tests` (one test file per claim), `locators` and `locatorFile` (how a claim's test finds things, the only files a repair may change), `contracts` (append-only JSON of stable handles), `harness` (locked after setup: your test harness and host glue), `never` (tool configs and installed files), `hostManaged`.
 - `ignore`: build output and caches (gitignore patterns).
 - `notes`: short conventions for later runs, in plain sentences: `build` (layout of the code, how to keep the public surface stable), `tests` (how a test starts the program, resets it, reaches it through the harness), `repair` (what a locator is in this stack).
-- `lint`: optional regular expressions the host checks tests against (`titlePattern` with a named group `title`, `importPattern`, `importAllow`, `importDeny`, `forbidden`, `required`).
+- `lint`: optional regular expressions the host checks tests against (`titlePattern` with a named group `title`, `importPattern`, `importAllow`, `importDeny`, `handlePattern`, `forbidden`, `required`).
+  `handlePattern` finds the stable handles a test or locator file uses (a widget id, a state key, a command word), in a named group `handle` or the first non-empty group. Each must be a key (at any depth) or a string value in a contract file, so it is protected from renames. Give one whenever the stack has contracts.
 
 If the host reports problems with your manifest, or the user rejects it with a comment, fix the files and the manifest and return the whole answer again.
 

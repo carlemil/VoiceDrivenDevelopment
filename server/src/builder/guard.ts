@@ -22,13 +22,26 @@ export async function enforceWritePolicy(git: Git, projectDir: string, mode: Mod
   return reverted;
 }
 
-/** A contract file may gain keys, never lose or change one; values are strings. */
+/**
+ * A contract file is a JSON object that may gain keys at any depth (and items at the end of a list), but never
+ * lose or change what it had.
+ */
 async function appendOnly(projectDir: string, rel: string): Promise<boolean> {
   const head = await exec('git', ['show', `HEAD:${rel}`], { cwd: projectDir });
-  let before: Record<string, unknown> = {};
-  let after: Record<string, unknown>;
+  let before: unknown = {};
+  let after: unknown;
   try { before = head.code === 0 ? JSON.parse(head.stdout) : {}; } catch { before = {}; }
   try { after = JSON.parse(fs.readFileSync(path.join(projectDir, rel), 'utf8')); } catch { return false; }
   if (typeof after !== 'object' || after === null || Array.isArray(after)) return false;
-  return Object.entries(before).every(([k, v]) => after[k] === v) && Object.values(after).every(v => typeof v === 'string');
+  return keeps(before, after);
+}
+
+export function keeps(before: unknown, after: unknown): boolean {
+  if (Array.isArray(before)) return Array.isArray(after) && before.every((v, i) => keeps(v, after[i]));
+  if (before && typeof before === 'object') {
+    if (!after || typeof after !== 'object' || Array.isArray(after)) return false;
+    const a = after as Record<string, unknown>;
+    return Object.entries(before).every(([k, v]) => k in a && keeps(v, a[k]));
+  }
+  return before === after;
 }

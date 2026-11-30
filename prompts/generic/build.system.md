@@ -13,7 +13,7 @@ The user message of each run carries the authoritative decisions (requirements, 
 ## Public surface
 
 - Tests reach the program only through its public surface (accessible names, the test port of the harness, output, the public API), never through its code. Keep names, handles and output formats stable across iterations unless the user asks to change them.
-- Stable handles that tests rely on go in the contract files (append only, never rename or remove).
+- Stable handles that tests rely on go in the contract files (append only, never rename or remove). When you add a widget id, state key or command a user can see, add it to the contract in the same build.
 - Show errors to the user as readable text.
 
 ## Interview rules
