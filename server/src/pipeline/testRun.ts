@@ -189,6 +189,21 @@ function dedupe(rs: TestResult[]): TestResult[] {
 export async function observe(project: Project, inst: StackInstance | undefined): Promise<{ title: string; text: string } | undefined> {
   const o = project.stack.observe;
   if (!o) return undefined;
+  // Tests that start the program themselves (useTestInstance: false) leave nothing on the test ports to look at,
+  // so start a short-lived test instance just for the snapshot.
+  if (!inst && project.stack.processes.length && !usesInstance(project.stack)) {
+    const ports = await project.instancePorts();
+    const temp = new StackInstance({ projectDir: project.dir, kind: 'test', stack: project.stack, ports: ports.test, startTimeoutMs: config.timeouts.serverStartMs });
+    fs.rmSync(temp.dataDir, { recursive: true, force: true });
+    try {
+      await temp.start();
+      return await observe(project, temp);
+    } catch (err) {
+      return { title: o.title, text: `(snapshot failed: could not start the program: ${err instanceof Error ? err.message : String(err)})` };
+    } finally {
+      await temp.stop();
+    }
+  }
   try {
     const c = prepare(o, project.dir, await vars(project, inst));
     const r = await exec(c.file, c.args, { cwd: c.cwd, env: c.env, timeoutMs: o.timeoutMs ?? 60_000, windowsVerbatimArguments: c.verbatim });

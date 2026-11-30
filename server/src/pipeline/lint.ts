@@ -20,7 +20,10 @@ export function lintClaimTests(projectDir: string, stack: StackManifest, claim: 
   };
   const spec = read(specFile);
   if (spec === undefined) return [`${specFile} does not exist`];
-  if (!specFile.includes(claim.id)) problems.push(`${specFile}: file name must contain ${claim.id}`);
+  // C_0001 too: some languages (Python modules) can't have a dash in a file name.
+  if (!specFile.includes(claim.id) && !specFile.includes(claim.id.replace('-', '_'))) {
+    problems.push(`${specFile}: file name must contain ${claim.id} (or ${claim.id.replace('-', '_')})`);
+  }
   if (!matchAny(specFile, stack.paths.tests)) problems.push(`${specFile}: tests belong in ${stack.paths.tests.join(', ')}`);
   if (locatorFile && !matchAny(locatorFile, stack.paths.locators)) problems.push(`${locatorFile}: locator modules belong in ${stack.paths.locators.join(', ')}`);
 
@@ -51,8 +54,8 @@ export function lintClaimTests(projectDir: string, stack: StackManifest, claim: 
       }
     }
     problems.push(...unlistedHandles(stack, handles, f.rel, f.src));
-    for (const r of lint.forbidden) if (applies(r, f.kind) && new RegExp(r.pattern).test(f.src)) problems.push(`${f.rel}: ${r.why}`);
-    for (const r of lint.required) if (applies(r, f.kind) && !new RegExp(r.pattern).test(f.src)) problems.push(`${f.rel}: ${r.why}`);
+    for (const r of lint.forbidden) if (applies(r, f.kind) && new RegExp(withClaim(r.pattern, claim.id)).test(f.src)) problems.push(`${f.rel}: ${r.why}`);
+    for (const r of lint.required) if (applies(r, f.kind) && !new RegExp(withClaim(r.pattern, claim.id)).test(f.src)) problems.push(`${f.rel}: ${r.why}`);
   }
 
   if (lint.titlePattern) {

@@ -722,6 +722,17 @@ export class Orchestrator {
       await this.guard('test-author', run.runId);
       let out = run.output as { tests: { claimId: string; specFile: string; locatorFile?: string; kind: string }[] };
       const session = run.res.sessionId;
+      // Per claim, every file an answer in this step named; files the final answer replaced are removed before the commit.
+      const answered = new Map<string, Set<string>>();
+      const filesOf = (t: (typeof out)['tests'][number]) => [t.specFile, ...(t.locatorFile ? [t.locatorFile] : [])];
+      const named = (o: typeof out) => {
+        for (const t of o.tests) {
+          const s = answered.get(t.claimId) ?? new Set<string>();
+          filesOf(t).forEach(f => s.add(f));
+          answered.set(t.claimId, s);
+        }
+      };
+      named(out);
 
       // lint, with one round of feedback
       const lint = () => out.tests.flatMap(t => {
@@ -734,6 +745,7 @@ export class Orchestrator {
         const fix = await this.runStructured('test-author', `The host checked your tests and found problems. Fix them and return the structured answer again.\n\n${problems.map(x => `- ${x}`).join('\n')}`, { resume: session, claimIds: ids });
         await this.guard('test-author', fix.runId);
         out = fix.output as typeof out;
+        named(out);
         problems = [...lint(), ...(await this.typecheckTests())];
       }
 
@@ -757,11 +769,20 @@ export class Orchestrator {
         ].join('\n'), { resume: session, claimIds: ids });
         await this.guard('test-author', retry.runId);
         out = retry.output as typeof out;
+        named(out);
         const specs2 = out.tests.map(t => t.specFile).filter(f => fs.existsSync(path.join(p.dir, f)));
         results = specs2.length ? (await runTests(p, inst, specs2)).results : [];
       }
 
       p.append({ type: 'test_run', runId: run.runId, trigger: 'after_authoring', results });
+      // A rename in a fix round leaves the old file behind (test authors can't delete): drop the files an earlier
+      // answer gave a claim that the final answer no longer gives it. Claims the final answer leaves out keep their files. revert removes a new file and
+      // restores one that was already committed.
+      const dropped = out.tests.flatMap(t => {
+        const kept = new Set(filesOf(t));
+        return [...(answered.get(t.claimId) ?? [])].filter(f => !kept.has(f) && fs.existsSync(path.join(p.dir, f)));
+      });
+      if (dropped.length) await p.git.revert(dropped);
       const failed = new Set(failedIds(results));
       const commit = (await p.git.commitAll(`tests: ${ids.join(' ')}`)) ?? (await p.git.head()) ?? '';
       for (const c of claims) {

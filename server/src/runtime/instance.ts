@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import type { StackManifest, StackProcess } from '@tdd/shared';
+import { restartableProcess, type StackManifest, type StackProcess } from '@tdd/shared';
 import { killTree } from '../util/proc.ts';
 import { waitForPort } from './ports.ts';
 import { fill, prepare, type Vars } from '../stack/manifest.ts';
@@ -54,7 +54,7 @@ export class StackInstance {
 
   /** The process the "Restart" button restarts. */
   get restartable(): StackProcess | undefined {
-    return this.opts.stack.processes.find(p => p.restartLabel);
+    return restartableProcess(this.opts.stack.processes)?.def;
   }
 
   private pipe(def: StackProcess, child: ChildProcess) {

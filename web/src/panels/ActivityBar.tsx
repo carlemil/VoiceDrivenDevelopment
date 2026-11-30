@@ -4,7 +4,7 @@ import { BUSY_PHASES, type Phase, type ProgressLine, type ProjectState } from '@
 /** The steps of one round, in order. Every phase maps onto exactly one of them (error: the step that failed). */
 const STEPS = [
   { key: 'talk', label: 'You describe', phases: ['idle'] },
-  { key: 'build', label: 'Build', phases: ['building', 'interviewing', 'compiling', 'starting'] },
+  { key: 'build', label: 'Build', phases: ['setting_up', 'awaiting_stack_approval', 'building', 'interviewing', 'compiling', 'starting'] },
   { key: 'check', label: 'You check claims', phases: ['verifying'] },
   { key: 'tests', label: 'Write tests', phases: ['authoring_tests'] },
   { key: 'run', label: 'Run tests', phases: ['running_tests', 'repairing', 'awaiting_repair_review'] },
@@ -46,6 +46,7 @@ function yourTurn(s: ProjectState): string | undefined {
   const toCheck = Object.values(s.claims).filter(c => c.status === 'proposed').length;
   switch (s.phase) {
     case 'verifying': return `Your turn: check ${toCheck} claim${toCheck === 1 ? '' : 's'} in the Claims panel — try them in the prototype, then mark each one.`;
+    case 'awaiting_stack_approval': return 'Your turn: approve or reject the stack on the Proposed stack card.';
     case 'interviewing': return `Your turn: answer ${s.pendingQuestions.length} question${s.pendingQuestions.length === 1 ? '' : 's'} below the transcript.`;
     case 'awaiting_repair_review': return 'Your turn: review the proposed test repair at the top of the right column.';
     case 'error': return 'Something failed — read the error above and press Retry.';

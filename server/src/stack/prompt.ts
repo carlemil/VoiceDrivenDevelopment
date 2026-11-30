@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Mode, StackManifest } from '@tdd/shared';
+import { restartableProcess, type Mode, type StackManifest } from '@tdd/shared';
 import { config } from '../config.ts';
 
 const list = (globs: string[]) => globs.length ? globs.map(g => `\`${g}\``).join(', ') : '_none_';
@@ -8,10 +8,10 @@ const list = (globs: string[]) => globs.length ? globs.map(g => `\`${g}\``).join
 /** The "This project's stack" section of a builder-chosen stack's system prompt. */
 export function stackSection(mode: Mode, m: StackManifest): string {
   const lines = ['## This project\'s stack', '', `**${m.name}**`, ''];
-  const restart = m.processes.find(p => p.restartLabel)?.restartLabel;
+  const restart = restartableProcess(m.processes)?.label;
   const buttons = [
-    m.preview.kind === 'url' ? '"Reload prototype"' : m.processes.length ? '"Run" / "Stop"' : '',
-    restart ? `"Restart ${restart}"` : '',
+    m.preview.kind === 'url' ? '"Reload prototype" (reloads the page only; the program keeps running)' : m.processes.length ? '"Run" / "Stop"' : '',
+    restart ? `"Restart ${restart}" (restarts the program; use it in the steps of a \`persisted\` claim)` : '',
   ].filter(Boolean);
   lines.push(`- The user sees: ${m.preview.kind === 'url' ? 'a web page in a frame' : m.preview.kind === 'window' ? 'the program\'s own window on their desktop' : 'the program\'s output'}, plus an Output panel with what the program prints.`);
   if (buttons.length) lines.push(`- Buttons the user has: ${buttons.join(', ')}.`);

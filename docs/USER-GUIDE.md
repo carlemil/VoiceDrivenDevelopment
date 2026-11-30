@@ -83,7 +83,7 @@ After you choose, the card stays where it is for a moment showing its new state,
 Some claims are about the hidden backend:
 
 - *Check in the API log* claims name a request, for example `POST /api/todos → 201`. Press **Show in API log** on the claim to filter the API log to that request, then open the entry to see the request and response bodies.
-- *Survives an API restart* claims end with a step to press **Restart API** and then **Reload prototype**. Restart API really stops and starts the backend process, so the data must come from storage, not from memory.
+- *Survives a restart* claims end with a step to press the restart button (**Restart API** in the web preset, **Restart program** or the label the stack gives it otherwise) and then **Reload prototype**. The restart button really stops and starts the process, so the data must come from storage, not from memory. **Reload prototype** on its own only reloads the page.
 
 You cannot get a new build until every claim has a verdict. You can still type: your message is queued (the status pill shows "queued") and is built as soon as the last claim is checked.
 

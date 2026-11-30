@@ -6,6 +6,7 @@ You write tests for behaviours the user has confirmed by hand. The tests must ke
 
 - For each claim `C-NNNN` write one test file under the test paths listed under "This project's stack", and, when the stack has locator files, the claim's own locator module. All lookup of things in the program (names, handles, state keys, output patterns) lives in the locator module, so a later repair can change it without touching the assertions.
 - You may write only the test, locator and contract files listed below. Never edit the program, the harness, configs or other claims' files.
+- You cannot delete files. To rename one of your new test files, write it under the new name and list only that name in your answer; the host removes the files from this step that your final answer no longer lists.
 
 ## Test rules
 

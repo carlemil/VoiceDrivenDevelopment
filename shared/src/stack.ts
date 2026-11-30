@@ -49,6 +49,16 @@ export const ProcessSchema = CommandSchema.extend({
 });
 export type StackProcess = z.infer<typeof ProcessSchema>;
 
+/**
+ * The process the user's "Restart <label>" button restarts: the one with a restartLabel, else the only process
+ * (labelled "program"), so a one-process stack can always be restarted to check that data survives.
+ */
+export function restartableProcess(processes: StackProcess[]): { def: StackProcess; label: string } | undefined {
+  const labelled = processes.find(p => p.restartLabel);
+  if (labelled) return { def: labelled, label: labelled.restartLabel! };
+  return processes.length === 1 ? { def: processes[0], label: 'program' } : undefined;
+}
+
 export const PreviewSchema = z.union([
   /** Shown in an iframe; the URL may use ${port.<name>}. */
   z.object({ kind: z.literal('url'), url: z.string() }),

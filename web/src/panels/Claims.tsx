@@ -18,7 +18,7 @@ const STATUS_LABEL: Record<Claim['status'], string> = {
 const EVIDENCE_LABEL: Record<Claim['evidence'], string> = {
   'ui': 'Check in the prototype',
   'api-log': 'Check in the API log',
-  'persisted': 'Survives an API restart',
+  'persisted': 'Survives a restart',
   'output': 'Check the output',
 };
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { testPortKey, type Actor, type EventBody, type LogEvent, type OutputLine, type Phase, type PreviewInfo, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest } from '@tdd/shared';
+import { restartableProcess, testPortKey, type Actor, type EventBody, type LogEvent, type OutputLine, type Phase, type PreviewInfo, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest } from '@tdd/shared';
 import { config } from '../config.ts';
 import { hub } from '../ws.ts';
 import { exec } from '../util/proc.ts';
@@ -117,7 +117,7 @@ export class Project {
     let m: StackManifest;
     try { m = this.stack; } catch { return { kind: 'none', running: false }; }
     const running = Boolean(this.live?.running && m.processes.length);
-    const restartLabel = m.processes.find(p => p.restartLabel)?.restartLabel;
+    const restartLabel = restartableProcess(m.processes)?.label;
     if (m.preview.kind !== 'url') return { kind: m.preview.kind, running, restartLabel };
     const ports = this.session.data.ports ?? {};
     let url: string | undefined;
