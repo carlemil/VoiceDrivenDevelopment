@@ -1,0 +1,20 @@
+{
+  "mode": "built",
+  "summary": "The greet command is now called hi.",
+  "claims": [
+    {
+      "tmpId": "t1",
+      "text": "The command that greets someone by name is called \"hi\".",
+      "verifyHow": [
+        "In the project folder run: node src/cli.js --help",
+        "See \"hi <name>\" in the usage line"
+      ],
+      "evidence": "output"
+    }
+  ],
+  "decisions": [],
+  "dependencies": [],
+  "changedFiles": [
+    "src/cli.js"
+  ]
+}

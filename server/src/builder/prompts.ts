@@ -148,6 +148,43 @@ export function testRepairPrompt(i: TestRepairInput): string {
   ].join('\n');
 }
 
+export interface SetupPromptInput {
+  project: string;
+  messages: string[];
+}
+
+export function setupPrompt(i: SetupPromptInput): string {
+  return [
+    `# New project ${i.project}: choose the stack`,
+    '',
+    block('What the user said', i.messages.map(s => `- ${s.replace(/\n/g, '\n  ')}`).join('\n')),
+    block('Task', [
+      'Choose the tech stack, write the skeleton, the test harness and one trivial passing test,',
+      'then return the structured answer with the stack manifest. Do not build the features yet:',
+      'after the user approves the stack, the next run builds what they asked for.',
+    ].join('\n')),
+  ].join('\n');
+}
+
+export function manifestProblemsPrompt(problems: string[]): string {
+  return [
+    'The host checked your stack manifest and found problems. Fix them (and any files they concern),',
+    'then return the whole structured answer again.',
+    '',
+    ...problems.map(p => `- ${p}`),
+  ].join('\n');
+}
+
+export function stackRejectedPrompt(comment: string): string {
+  return [
+    'The user rejected the proposed stack:',
+    '',
+    `> ${comment.replace(/\n/g, '\n> ')}`,
+    '',
+    'Change the stack, the files and the manifest accordingly, then return the whole structured answer again.',
+  ].join('\n');
+}
+
 export function summarizePrompt(decisionsMd: string): string {
   return [
     'Compress the older entries of this decision log. Keep every id, every active requirement and every rejection.',

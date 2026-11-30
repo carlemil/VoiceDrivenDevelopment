@@ -51,7 +51,8 @@ export const TestAuthorOutputSchema = z.object({
     claimId: ClaimIdSchema,
     specFile: z.string(),
     locatorFile: z.string().optional(),
-    kind: z.enum(['e2e', 'api']),
+    /** How the test reaches the program, in the stack's own words (e2e, api, cli, test port …). */
+    kind: z.string(),
   })),
   testidsAdded: z.array(z.string()),
   notes: z.string().optional(),

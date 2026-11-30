@@ -112,8 +112,8 @@
     <p class="sub">AI builders are fast, and they always sound sure of themselves. VoiceDrivenDevelopment turns each “done” into a claim you check, and once you have confirmed it, a test keeps checking it after every later change.</p>
     <div class="claim-demo" aria-label="Example claims after a build">
       <div class="claim"><span class="tag ok">Works</span><span class="id">C-0001</span><span class="txt">Typing a title in the “New todo” box and pressing Add shows it at the bottom of the list and clears the box.</span></div>
-      <div class="claim"><span class="tag bad">Fails</span><span class="id">C-0002</span><span class="txt">Adding a todo sends <code>POST /api/todos</code>, which returns 201 with the new todo.</span>
-        <span class="note">Your comment: “status was 200, not 201”. This is recorded as a rejection and goes straight into the next build.</span></div>
+      <div class="claim"><span class="tag bad">Fails</span><span class="id">C-0002</span><span class="txt">Adding a todo sends <code>POST /api/todos</code>, which returns the new todo with its id.</span>
+        <span class="note">Your comment: “the response has no id, so the new todo can’t be edited”. This is recorded as a rejection and goes straight into the next build.</span></div>
       <div class="claim"><span class="tag ok">Works</span><span class="id">C-0003</span><span class="txt">Added todos are still listed after the API restarts and the prototype reloads.</span></div>
       <div class="claim"><span class="tag skip">Skip</span><span class="id">C-0004</span><span class="txt">With no todos saved, the page shows “No todos yet.”</span>
         <span class="note">You can skip a claim if you give a reason.</span></div>
@@ -159,8 +159,8 @@
       <div class="card"><h3>Any test runner</h3><p>Results are read from Playwright JSON, JUnit XML or TAP, which nearly every test framework can write. Each test names its claim, so results map back to what you confirmed.</p></div>
       <div class="card"><h3>Rules from the manifest</h3><p>Which files the builder may write in each step, and the stack's rules for tests that survive refactoring. The guard hook and the git check both enforce them.</p></div>
       <div class="card"><h3>The web stack is a preset</h3><p>Vite + React, Express and Playwright now come from <code>presets/web-react-express</code>. Projects without a <code>stack.json</code> use it, so nothing changes for them.</p></div>
-      <div class="card"><h3>Coming next: you approve the stack</h3><p>For a new project the builder proposes a stack, such as a Godot game, a Rust program or an Android app. You see every command and required tool, and nothing runs until you approve.</p></div>
-      <div class="card"><h3>Coming next: missing tools installed</h3><p>If a tool the stack needs is missing, such as Godot, the host can install it for you after you approve. Until this lands, new projects use the web preset.</p></div>
+      <div class="card"><h3>You approve the stack</h3><p>Choose “Let the builder choose” for a new project and the builder proposes a stack, such as a Godot game, a Rust program or a command-line tool. You see every command and required program, and nothing runs until you approve.</p></div>
+      <div class="card"><h3>Missing tools installed</h3><p>If a program the stack needs is missing, such as Godot, the host installs it after you approve, then checks it is really on PATH before going on.</p></div>
     </div>
   </div>
 </section>

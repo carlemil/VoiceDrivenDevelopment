@@ -13,6 +13,10 @@ export interface InstanceOptions {
   ports: Record<string, number>;
   onLine?: (proc: string, line: string) => void;
   startTimeoutMs?: number;
+  /** Let processes open visible windows (a live instance whose preview is "window"). */
+  showWindows?: boolean;
+  /** A process exited without the host stopping it (e.g. you closed its window). */
+  onExit?: (proc: string, code: number | null) => void;
 }
 
 interface Running { def: StackProcess; child: ChildProcess; pid?: number }
@@ -76,7 +80,7 @@ export class StackInstance {
     fs.mkdirSync(this.dataDir, { recursive: true });
     const c = prepare(def, this.opts.projectDir, this.vars);
     const child = spawn(c.file, c.args, {
-      cwd: c.cwd, env: c.env, windowsHide: true, shell: false, windowsVerbatimArguments: c.verbatim,
+      cwd: c.cwd, env: c.env, windowsHide: !this.opts.showWindows, shell: false, windowsVerbatimArguments: c.verbatim,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const running: Running = { def, child };
@@ -92,6 +96,7 @@ export class StackInstance {
       if (this.procs.get(def.id)?.child !== child) return;
       this.procs.delete(def.id);
       this.tail.push(`[${def.id}] exited with code ${code}`);
+      if (!this.stopping) this.opts.onExit?.(def.id, code);
       if (!this.stopping && this.opts.kind === 'test' && def.respawnInTest && !this.noRespawn.has(def.id)) {
         this.respawning = this.startOne(def).catch(() => {}).finally(() => { this.respawning = undefined; });
       }
@@ -107,7 +112,8 @@ export class StackInstance {
     if (!r) return;
     if ('delayMs' in r) {
       await new Promise(res => setTimeout(res, r.delayMs));
-      if (child.exitCode !== null) throw failed('exited during start');
+      // a one-shot program (a CLI run) may finish before the delay; only a failing exit is an error
+      if (child.exitCode !== null && child.exitCode !== 0) throw failed('exited during start');
       return;
     }
     if ('port' in r) {

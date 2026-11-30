@@ -1,0 +1,17 @@
+{
+  "tests": [
+    {
+      "claimId": "C-0001",
+      "specFile": "tests/claims/C-0001.test.js",
+      "locatorFile": "tests/locators/C-0001.js",
+      "kind": "cli"
+    },
+    {
+      "claimId": "C-0002",
+      "specFile": "tests/claims/C-0002.test.js",
+      "kind": "cli"
+    }
+  ],
+  "testidsAdded": [],
+  "notes": "Tests run the program through the harness and compare what it prints."
+}

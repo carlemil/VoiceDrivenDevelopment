@@ -48,7 +48,7 @@ To stop everything, press **Ctrl+C** in the window running `npm run dev`. The pr
 
 ## 4. Your first project
 
-1. Press **Create project**, type a short name into the dialog (lowercase letters, digits and dashes, for example `todo`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository.
+1. Press **Create project**, type a short name into the dialog (lowercase letters, digits and dashes, for example `todo`) and press **Create**. The project gets its own folder, `.projects/<name>`, with its own git repository. The **Stack** field defaults to the web preset (Vite + React + Express); pick *Let the builder choose* to have the builder propose another stack from your first message. You then approve or reject it on the **Proposed stack** card before anything runs.
 2. The first project takes a minute or two: dependencies are installed and, the very first time, a Playwright browser is downloaded. The bar at the top says **Ready — describe what to build or change next.** when it is done.
 3. Type what you want into **Message input** and press **Send** (or Ctrl+Enter). Or press the **microphone** button next to Send and say it: the words appear in the box as you speak. Press the microphone again to stop, fix anything it misheard, then press **Send**. Spoken messages are marked *spoken* in the conversation.
 

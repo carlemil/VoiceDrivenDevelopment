@@ -1,0 +1,85 @@
+{
+  "summary": "A small Node command-line program, tested with node --test. It also uses a formatter tool.",
+  "manifest": {
+    "name": "Node CLI with formatter",
+    "requires": [
+      {
+        "cmd": "tdd-fake-formatter",
+        "why": "formats the output",
+        "install": {
+          "cmd": "node",
+          "args": [
+            "-e",
+            "console.log(\"pretend install\")"
+          ]
+        }
+      }
+    ],
+    "check": [
+      {
+        "cmd": "node",
+        "args": [
+          "--check",
+          "src/cli.js"
+        ],
+        "label": "node --check src/cli.js"
+      }
+    ],
+    "checkName": "the Node syntax check",
+    "processes": [
+      {
+        "id": "cli",
+        "cmd": "node",
+        "args": [
+          "src/cli.js",
+          "hello"
+        ],
+        "ready": {
+          "delayMs": 300
+        }
+      }
+    ],
+    "preview": {
+      "kind": "none"
+    },
+    "test": {
+      "files": [
+        "tests/claims/**/*.test.js"
+      ],
+      "command": {
+        "cmd": "node",
+        "args": [
+          "--test",
+          "--test-reporter=tap",
+          "${files}"
+        ]
+      },
+      "report": {
+        "format": "tap"
+      },
+      "useTestInstance": false
+    },
+    "paths": {
+      "app": [
+        "src/**"
+      ],
+      "tests": [
+        "tests/claims/**"
+      ],
+      "harness": [
+        "tests/harness/**"
+      ]
+    },
+    "ignore": [
+      "out/"
+    ],
+    "notes": {
+      "build": "The program is src/cli.js, run with Node. It reads its arguments and prints one line per result.",
+      "tests": "Tests use node:test and run the program through tests/harness/run.js, which returns its stdout and exit code."
+    }
+  },
+  "changedFiles": [
+    "src/cli.js",
+    "tests/harness/run.js"
+  ]
+}

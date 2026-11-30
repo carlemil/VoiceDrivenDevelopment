@@ -70,7 +70,15 @@ The host knows nothing about any particular stack. Everything stack-specific liv
 
 The web stack (Vite + React, Express, Playwright) is now just a preset, [`presets/web-react-express/stack.json`](presets/web-react-express/stack.json). A project without a `stack.json` uses it, so existing projects work as before.
 
-**Coming next:** for a new project the builder proposes the stack (a Godot game, a Rust or Java program, an Android app, a command-line tool) together with its skeleton and test harness. You see every command it will run and every tool it needs, and nothing runs until you press **Approve stack**. A missing tool, such as Godot, can be installed for you after you approve. Until then, new projects use the web preset.
+**Let the builder choose.** In **Create project**, pick *Let the builder choose* instead of the web preset. Your first message then starts a setup round: the builder picks the stack (a Godot game, a Rust or Java program, an Android app, a command-line tool), writes the skeleton, a test harness and one trivial test, and proposes a manifest.
+
+- The host checks the manifest first (every placeholder resolves, every path stays inside the project, a web preview is on 127.0.0.1) and sends problems back to the builder in the same round.
+- The **Proposed stack** card shows every command it will run, with its arguments, folder and environment, and every program it needs, marking the ones not found on PATH. Nothing runs until you press **Approve stack**. **Reject…** sends your comment back to the builder, which proposes again.
+- A missing program with an install command (for example `winget install …`) is installed after you approve. The host then looks it up again on the refreshed PATH rather than trusting the installer; if it is still missing, install it yourself and press **Retry**.
+- What you approved is exactly what runs: the approval names the proposal's hash, and the host writes `stack.json` itself.
+- A program that opens its own window gets **Run** and **Stop** buttons; one without a web page shows its output in the Prototype panel.
+
+Tests work the same way on every stack: the stack's test runner writes a JUnit XML or TAP report, and each result is matched to its claim by the `[C-0001]` at the start of the test's name. One test file per claim, tests that never name the program's own files, locator files that are the only thing a repair may change, an append-only contract of stable handles and a harness that is locked after setup are checked by the host for any language. `npm run smoke` covers this with a Node command-line stack as well as the web preset. A real run on a non-web stack, such as a Godot game, is still to come.
 
 ## Quick start
 

@@ -28,7 +28,8 @@ export function registerPipelineRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post<P>('/api/projects/:name/tests/run', async (req) => {
+  app.post<P>('/api/projects/:name/tests/run', async (req, reply) => {
+    if (projects.get(req.params.name).needsStack()) return reply.code(409).send({ error: 'approve a stack first' });
     orch(req.params.name).runTestsManually();
     return { ok: true };
   });
@@ -45,6 +46,16 @@ export function registerPipelineRoutes(app: FastifyInstance) {
 
   app.post<P & { Params: { id: string } }>('/api/projects/:name/decisions/:id/revoke', async (req) => {
     orch(req.params.name).revokeDecision(req.params.id);
+    return { ok: true };
+  });
+
+  app.post<P & { Body: { hash?: string } }>('/api/projects/:name/stack/approve', async (req) => {
+    orch(req.params.name).approveStack(String(req.body?.hash ?? ''));
+    return { ok: true };
+  });
+
+  app.post<P & { Body: { hash?: string; comment?: string } }>('/api/projects/:name/stack/reject', async (req) => {
+    orch(req.params.name).rejectStack(String(req.body?.hash ?? ''), String(req.body?.comment ?? ''));
     return { ok: true };
   });
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Mode, StackManifest } from '@tdd/shared';
-import { matchAny, mayWrite, policyFrom } from '../../../hooks/rules.mjs';
+import type { Mode } from '@tdd/shared';
+import { matchAny, mayWrite, type WritePolicy } from '../../../hooks/rules.mjs';
 import type { Git } from '../projects/git.ts';
 import { exec } from '../util/proc.ts';
 
@@ -9,8 +9,7 @@ import { exec } from '../util/proc.ts';
  * Git backstop, run after every builder run. Anything the builder changed that its mode may not write
  * is reverted, whatever path it took to get there. Contract files (stable handles) must stay append-only.
  */
-export async function enforceWritePolicy(git: Git, projectDir: string, mode: Mode, stack: StackManifest): Promise<string[]> {
-  const policy = policyFrom(stack.paths);
+export async function enforceWritePolicy(git: Git, projectDir: string, mode: Mode, policy: WritePolicy): Promise<string[]> {
   // The host itself changes the host-managed files (package lists, lock files); leave those alone.
   const changed = (await git.changedPaths()).filter(p => !matchAny(p, policy.hostManaged));
   const reverted = changed.filter(p => !mayWrite(mode, p, policy).ok);

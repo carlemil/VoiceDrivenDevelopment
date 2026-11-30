@@ -67,9 +67,11 @@ app.get('/api/health', async () => ({ ok: true, fakeBuilder: config.fakeBuilder,
 
 app.get('/api/projects', async () => projects.list());
 
-app.post<{ Body: { name?: string } }>('/api/projects', async (req, reply) => {
+app.get('/api/stacks', async () => projects.stackChoices());
+
+app.post<{ Body: { name?: string; stack?: string } }>('/api/projects', async (req, reply) => {
   const name = String(req.body?.name ?? '').trim();
-  const p = await projects.create(name);
+  const p = await projects.create(name, req.body?.stack ? String(req.body.stack) : undefined);
   reply.code(201);
   return p.state();
 });
@@ -87,11 +89,34 @@ app.get<{ Params: { name: string } }>('/api/projects/:name/decisions', async (re
   return projects.get(req.params.name).decisionsMarkdown();
 });
 
+/** The project, or 409 while it has no approved stack (there is nothing to run yet). */
+function withStack(name: string) {
+  const p = projects.get(name);
+  if (p.needsStack()) throw Object.assign(new Error('approve a stack first'), { statusCode: 409 });
+  return p;
+}
+
 app.post<{ Params: { name: string } }>('/api/projects/:name/restart-api', async (req) => {
-  const p = projects.get(req.params.name);
+  const p = withStack(req.params.name);
   await p.ready;
   const pid = await p.restartLive();
   return { ok: true, pid };
+});
+
+app.get<{ Params: { name: string } }>('/api/projects/:name/output', async (req) => projects.get(req.params.name).output);
+
+/** Run / Stop for programs that open their own window or only print output. */
+app.post<{ Params: { name: string } }>('/api/projects/:name/live/start', async (req) => {
+  const p = withStack(req.params.name);
+  await p.ready;
+  await p.startLive();
+  p.pushState();
+  return { ok: true };
+});
+
+app.post<{ Params: { name: string } }>('/api/projects/:name/live/stop', async (req) => {
+  await projects.get(req.params.name).stopLive();
+  return { ok: true };
 });
 
 app.post<{ Params: { name: string } }>('/api/projects/:name/reload', async (req) => {
@@ -101,7 +126,7 @@ app.post<{ Params: { name: string } }>('/api/projects/:name/reload', async (req)
 });
 
 app.post<{ Params: { name: string } }>('/api/projects/:name/restart-servers', async (req) => {
-  const p = projects.get(req.params.name);
+  const p = withStack(req.params.name);
   p.setPhase('starting', 'Restarting the prototype');
   try {
     await p.startLive();

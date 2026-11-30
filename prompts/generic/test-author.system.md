@@ -19,4 +19,4 @@ Use the snapshot in the user message to choose names and handles; it is what the
 
 ## Output
 
-Return `tests` (one entry per claim: `claimId`, `specFile`, `locatorFile` when there is one, `kind`), `testidsAdded` (handles you added to a contract file), and optional `notes`.
+Return `tests` (one entry per claim: `claimId`, `specFile`, `locatorFile` when there is one, `kind`: how the test reaches the program, for example `cli`, `api`, `ui` or `test-port`), `testidsAdded` (handles you added to a contract file), and optional `notes`.

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { testPortKey, type Actor, type EventBody, type LogEvent, type Phase, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest } from '@tdd/shared';
+import { testPortKey, type Actor, type EventBody, type LogEvent, type OutputLine, type Phase, type PreviewInfo, type ProgressLine, type ProjectState, type ProjectSummary, type StackManifest } from '@tdd/shared';
 import { config } from '../config.ts';
 import { hub } from '../ws.ts';
 import { exec } from '../util/proc.ts';
@@ -13,12 +13,28 @@ import { ApiLogStore, parseApiLine } from '../runtime/apiLog.ts';
 import { StackInstance } from '../runtime/instance.ts';
 import { allocatePorts } from '../runtime/ports.ts';
 import { orchestratorFor } from '../pipeline/orchestrator.ts';
-import { DEFAULT_PRESET, loadPreset, loadStack, prepare, templateFor } from '../stack/manifest.ts';
+import { missingTools, refreshPath } from '../stack/validate.ts';
+import { DEFAULT_PRESET, fill, loadPreset, loadStack, prepare, presetIds, templateFor } from '../stack/manifest.ts';
 
 export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** Install commands that run once per host process (e.g. a browser download), by their label. */
 const onceDone = new Set<string>();
+
+/** "auto": the builder proposes the stack in a setup round; otherwise a preset id. */
+export const AUTO_STACK = 'auto';
+
+/** Host-written files for a project whose stack the builder chooses. */
+const AUTO_CLAUDE_MD = `# Project conventions
+
+This folder is a program built through VoiceDrivenDevelopment. A host program runs you; it installs, checks, starts
+and tests the program with the commands in stack.json, which only the user can change.
+
+The user message of every run carries the authoritative decisions and the task. Obey them over anything you infer
+from the code. You cannot run commands. Write only the files your current step allows; other edits are reverted.
+`;
+const BASE_IGNORE = ['.data/', '.tmp/', 'tdd/'];
+const OUTPUT_KEEP = 500;
 
 /** One project under .projects/<name>. Owns its log, git repo and live prototype instance. */
 export class Project {
@@ -42,6 +58,8 @@ export class Project {
   /** Resolves when the first start of the live prototype has finished (or failed). */
   started: Promise<void> = Promise.resolve();
   private cached?: ProjectState;
+  /** Recent output of the live instance's processes (newest last). */
+  readonly output: OutputLine[] = [];
 
   constructor(readonly name: string) {
     this.dir = path.join(config.projectsDir, name);
@@ -84,7 +102,27 @@ export class Project {
       queuedUtterances: this.pendingUtterances().length,
       queued: this.pendingUtterances().map(e => ({ seq: e.seq, ts: e.ts, text: e.type === 'utterance' ? e.text : '' })),
       ports: this.session.data.ports ?? this.cached.ports,
+      stackName: this.cached.needsStack ? undefined : (this.cached.stackName ?? this.stackNameSafe()),
+      preview: this.preview(),
     };
+  }
+
+  private stackNameSafe(): string | undefined {
+    try { return this.stack.name; } catch { return undefined; }
+  }
+
+  /** What the Prototype panel shows. */
+  private preview(): PreviewInfo {
+    if (this.needsStack()) return { kind: 'none', running: false };
+    let m: StackManifest;
+    try { m = this.stack; } catch { return { kind: 'none', running: false }; }
+    const running = Boolean(this.live?.running && m.processes.length);
+    const restartLabel = m.processes.find(p => p.restartLabel)?.restartLabel;
+    if (m.preview.kind !== 'url') return { kind: m.preview.kind, running, restartLabel };
+    const ports = this.session.data.ports ?? {};
+    let url: string | undefined;
+    try { url = fill(m.preview.url, { ports, instance: 'live' }); } catch { url = undefined; }
+    return { kind: 'url', url, running, restartLabel };
   }
 
   /** seq of the newest log entry a successful build has taken into account. */
@@ -150,8 +188,32 @@ export class Project {
 
   /** How to work with this project (its stack.json, or the default preset for older projects). */
   get stack(): StackManifest {
+    if (this.needsStack()) throw new Error('This project has no approved stack yet.');
     this.stackCache ??= loadStack(this.dir);
     return this.stackCache;
+  }
+
+  /** A project whose stack the builder chooses, before you approved one. */
+  needsStack(): boolean {
+    this.cached ??= reduce(this.name, this.log.all());
+    return Boolean(this.cached.needsStack);
+  }
+
+  /** Writes the approved manifest as stack.json and adds its ignore patterns to .gitignore. */
+  applyStack(m: StackManifest) {
+    fs.writeFileSync(path.join(this.dir, 'stack.json'), JSON.stringify(m, null, 2) + '\n');
+    const gi = path.join(this.dir, '.gitignore');
+    const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8').split(/\r?\n/).filter(Boolean) : [];
+    const add = m.ignore.filter(g => !have.includes(g));
+    if (add.length) fs.writeFileSync(gi, [...have, ...add].join('\n') + '\n');
+    this.stackCache = undefined;
+  }
+
+  private addOutput(proc: string, text: string) {
+    const line: OutputLine = { ts: new Date().toISOString(), proc, text };
+    this.output.push(line);
+    if (this.output.length > OUTPUT_KEEP) this.output.splice(0, this.output.length - OUTPUT_KEEP);
+    hub.broadcast({ kind: 'output', project: this.name, line });
   }
 
   /** Whether the stack's install steps have run (their marker path exists). */
@@ -215,21 +277,31 @@ ${(r.stderr || r.stdout).slice(-4000)}`);
     await this.ensurePorts();
     const ports = await this.instancePorts();
     await this.live?.stop();
-    this.live = new StackInstance({
+    const stack = this.stack;
+    const inst: StackInstance = new StackInstance({
       projectDir: this.dir,
       kind: 'live',
-      stack: this.stack,
+      stack,
       ports: ports.live,
       startTimeoutMs: config.timeouts.serverStartMs,
+      showWindows: stack.preview.kind === 'window',
       onLine: (proc, line) => {
-        const prefix = this.stack.processes.find(d => d.id === proc)?.apiLogPrefix;
+        const prefix = stack.processes.find(d => d.id === proc)?.apiLogPrefix;
         const entry = prefix ? parseApiLine(line, prefix) : undefined;
         if (entry) {
           this.apiLog.add(entry);
           hub.broadcast({ kind: 'api_log', project: this.name, entry });
+        } else if (line.trim()) {
+          this.addOutput(proc, line);
         }
       },
+      onExit: (proc, code) => {
+        if (this.live !== inst) return;
+        this.addOutput('host', `${proc} exited${code === null ? '' : ` with code ${code}`}`);
+        this.pushState();
+      },
     });
+    this.live = inst;
     try {
       await this.live.start();
     } catch (err) {
@@ -258,6 +330,7 @@ ${(r.stderr || r.stdout).slice(-4000)}`);
   async stopLive() {
     await this.live?.stop();
     this.live = undefined;
+    this.pushState();
   }
 }
 
@@ -302,6 +375,18 @@ class ProjectRegistry {
     p = new Project(name);
     this.map.set(name, p);
     const proj = p;
+    if (proj.needsStack()) {
+      // nothing to install or start until you approve a stack
+      orchestratorFor(proj);
+      return proj;
+    }
+    refreshPath();
+    if (missingTools(proj.stack).length) {
+      // approved, but a required program is not on PATH (the host stopped mid-install, or it was removed):
+      // finish the stack the way approval does, with the install and a Retry
+      orchestratorFor(proj, { finishStack: true });
+      return proj;
+    }
     proj.ready = proj.installed() ? Promise.resolve() : proj.install();
     proj.setPhase('starting', 'Starting the prototype');
     proj.started = proj.startLive()
@@ -311,18 +396,31 @@ class ProjectRegistry {
     return proj;
   }
 
-  async create(name: string): Promise<Project> {
+  /** Stacks a new project can start from: the presets, plus "auto" (the builder proposes one). */
+  stackChoices() {
+    return [
+      ...presetIds().map(id => ({ id, name: loadPreset(id).name })),
+      { id: AUTO_STACK, name: 'Let the builder choose' },
+    ];
+  }
+
+  async create(name: string, stackId: string = DEFAULT_PRESET): Promise<Project> {
     if (!NAME_RE.test(name)) {
       throw Object.assign(new Error('Project names use lowercase letters, digits and dashes, max 40 characters.'), { statusCode: 400 });
     }
     const dir = path.join(config.projectsDir, name);
     if (fs.existsSync(dir)) throw Object.assign(new Error(`${name} already exists`), { statusCode: 409 });
+    if (stackId !== AUTO_STACK && !presetIds().includes(stackId)) {
+      throw Object.assign(new Error(`no stack preset named ${stackId}`), { statusCode: 400 });
+    }
 
-    const preset = loadPreset(DEFAULT_PRESET);
+    if (stackId === AUTO_STACK) return this.createAuto(name, dir);
+    const preset = loadPreset(stackId);
     const template = templateFor(preset);
-    if (!template) throw new Error(`The ${DEFAULT_PRESET} preset has no template`);
+    if (!template) throw new Error(`The ${stackId} preset has no template`);
     fs.cpSync(template, dir, { recursive: true });
     fs.renameSync(path.join(dir, 'gitignore.txt'), path.join(dir, '.gitignore'));
+    if (stackId !== DEFAULT_PRESET) fs.writeFileSync(path.join(dir, 'stack.json'), JSON.stringify(preset, null, 2) + '\n');
     const p = new Project(name);
     this.map.set(name, p);
     await p.git.init();
@@ -336,6 +434,22 @@ class ProjectRegistry {
       .then(() => { p.setPhase('starting', 'Starting the prototype'); return p.startLive(); })
       .then(() => p.setPhase('idle'))
       .catch(err => p.fail(err instanceof Error ? err.message : String(err)));
+    orchestratorFor(p);
+    return p;
+  }
+
+  /** An empty project; the builder proposes its stack from your first message. */
+  private async createAuto(name: string, dir: string): Promise<Project> {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), AUTO_CLAUDE_MD);
+    fs.writeFileSync(path.join(dir, '.gitignore'), BASE_IGNORE.join('\n') + '\n');
+    const p = new Project(name);
+    this.map.set(name, p);
+    await p.git.init();
+    p.append({ type: 'project_created', name, template: AUTO_STACK });
+    await p.git.commitAll('iter-0: empty project');
+    p.setPhase('idle');
+    this.broadcastList();
     orchestratorFor(p);
     return p;
   }

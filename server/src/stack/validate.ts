@@ -89,6 +89,10 @@ export function validateManifest(m: StackManifest): string[] {
   m.lint.importDeny.forEach((p, i) => regex(`lint.importDeny[${i}]`, p));
   m.lint.forbidden.forEach((r, i) => regex(`lint.forbidden[${i}]`, r.pattern));
   m.lint.required.forEach((r, i) => regex(`lint.required[${i}]`, r.pattern));
+  m.ignore.forEach((g, i) => {
+    // a negation could un-ignore the host's own folders (.data/, .tmp/, tdd/) and get them committed
+    if (g.trim().startsWith('!')) problems.push(`ignore[${i}]: "${g}" may not start with "!"; list only build output and caches`);
+  });
   m.ignore.forEach((g, i) => { if (!inside(g.replace(/^\//, '').replace(/\*/g, 'x'))) problems.push(`ignore[${i}]: "${g}" must stay inside the project`); });
   return problems;
 }

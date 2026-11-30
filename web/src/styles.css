@@ -307,3 +307,23 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 /* While dragging: iframes would swallow the pointer, and text would get selected. */
 .resizing { user-select: none; }
 .resizing iframe { pointer-events: none; }
+
+/* Stack proposal and program output (stacks without a web preview) */
+.stack-card { overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.stack-card h3 { color: var(--text); font-size: 15px; margin: 0; }
+.stack-card h4 { font-size: 12px; margin: 8px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.stack-card ul { margin: 0; padding-left: 18px; }
+.stack-card p { margin: 0 0 4px; }
+.stack-cmd code { word-break: break-all; }
+.stack-cmd-label { font-weight: 600; margin-right: 6px; }
+.stack-reject label { display: flex; flex-direction: column; gap: 4px; }
+.stack-wait { padding: 24px; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; margin-left: 4px; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.bad { background: var(--bad-bg); color: var(--bad); }
+.badge.warn { background: var(--warn-bg); color: var(--text); }
+.stack-name { margin-left: auto; }
+.window-hint { padding: 8px 12px; margin: 0; }
+.output { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
+.output-proc { color: var(--muted); }
+.output-line.proc-host { color: var(--muted); font-style: italic; }
