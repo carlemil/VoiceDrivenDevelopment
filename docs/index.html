@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TalkDrivenDevelopment</title>
+<title>VoiceDrivenDevelopment</title>
 <meta name="description" content="Describe software in plain words, get a working prototype, check every claim the AI builder makes. Confirmed claims become refactor-tolerant tests.">
-<meta property="og:title" content="TalkDrivenDevelopment">
+<meta property="og:title" content="VoiceDrivenDevelopment">
 <meta property="og:description" content="Talk to it, it builds a prototype, you verify every claim, confirmed claims become tests.">
-<meta property="og:image" content="https://carlemil.github.io/TalkDrivenDevelopment/assets/screenshot.png">
+<meta property="og:image" content="https://carlemil.github.io/VoiceDrivenDevelopment/assets/screenshot.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6d4f'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -83,12 +83,12 @@
   <header class="top">
     <a class="brand" href="./">
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M9 16.5l4.5 4.5L23 11" stroke="white" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      TalkDrivenDevelopment
+      VoiceDrivenDevelopment
     </a>
     <nav>
       <a class="hide-sm" href="#how">How it works</a>
       <a class="hide-sm" href="#start">Get started</a>
-      <a href="https://github.com/carlemil/TalkDrivenDevelopment">GitHub</a>
+      <a href="https://github.com/carlemil/VoiceDrivenDevelopment">GitHub</a>
     </nav>
   </header>
 
@@ -97,10 +97,10 @@
     <p class="lead">Describe software in plain words and an AI builder turns it into a working prototype you can click on. Then it has to back up what it says: every claim it makes about what it built waits for you to check it, and every claim you confirm becomes a test that keeps guarding it.</p>
     <div class="cta">
       <a class="btn primary" href="#start">Get started</a>
-      <a class="btn" href="https://github.com/carlemil/TalkDrivenDevelopment">View on GitHub</a>
+      <a class="btn" href="https://github.com/carlemil/VoiceDrivenDevelopment">View on GitHub</a>
     </div>
     <figure class="shot" style="margin-left:0;margin-right:0">
-      <img src="assets/screenshot.png" width="1600" height="960" alt="The TalkDrivenDevelopment UI: one bar at the top saying what is happening, the conversation on the left, step pills above the live todo-list prototype in the middle, and the tested claims, test results and decisions on the right.">
+      <img src="assets/screenshot.png" width="1600" height="960" alt="The VoiceDrivenDevelopment UI: one line at the top saying what is happening with a step rail under it, the conversation on the left, the live todo-list prototype in the middle, and the tested claims, test results and decisions on the right.">
     </figure>
     <p class="caption">A real session: a todo list built from one sentence, refactored on request, with all six confirmed behaviours guarded by passing tests.</p>
   </div>
@@ -109,7 +109,7 @@
 <section>
   <div class="wrap">
     <h2>“Done, it saves your todos now.” Did it, though?</h2>
-    <p class="sub">AI builders are fast, and they always sound sure of themselves. TalkDrivenDevelopment turns each “done” into a claim you check, and once you have confirmed it, a test keeps checking it after every later change.</p>
+    <p class="sub">AI builders are fast, and they always sound sure of themselves. VoiceDrivenDevelopment turns each “done” into a claim you check, and once you have confirmed it, a test keeps checking it after every later change.</p>
     <div class="claim-demo" aria-label="Example claims after a build">
       <div class="claim"><span class="tag ok">Works</span><span class="id">C-0001</span><span class="txt">Typing a title in the “New todo” box and pressing Add shows it at the bottom of the list and clears the box.</span></div>
       <div class="claim"><span class="tag bad">Fails</span><span class="id">C-0002</span><span class="txt">Adding a todo sends <code>POST /api/todos</code>, which returns 201 with the new todo.</span>
@@ -170,13 +170,13 @@
     <div>
       <h2>Get started</h2>
       <p class="sub" style="margin-bottom:20px">You need Windows 11, Node.js 22+, git, and <a href="https://claude.com/claude-code">Claude Code</a> installed and signed in. Builds run on your own subscription.</p>
-<pre>git clone https://github.com/carlemil/TalkDrivenDevelopment.git
-cd TalkDrivenDevelopment
+<pre>git clone https://github.com/carlemil/VoiceDrivenDevelopment.git
+cd VoiceDrivenDevelopment
 npm install
 npm run dev</pre>
       <p>Open <code>http://127.0.0.1:4801</code>, create a project and start talking. To try the whole flow first without using any Claude usage:</p>
 <pre>$env:TDD_FAKE_BUILDER='1'; npm run dev</pre>
-      <p><a class="btn" href="https://github.com/carlemil/TalkDrivenDevelopment/blob/main/docs/USER-GUIDE.md">Read the user guide →</a></p>
+      <p><a class="btn" href="https://github.com/carlemil/VoiceDrivenDevelopment/blob/main/docs/USER-GUIDE.md">Read the user guide →</a></p>
     </div>
     <div>
       <h2>What you get</h2>
@@ -197,7 +197,7 @@ npm run dev</pre>
 <footer>
   <div class="wrap">
     An early, working prototype for personal, local use. Type or speak your requests; voice uses the browser's speech recognition. Everything binds to 127.0.0.1. ·
-    <a href="https://github.com/carlemil/TalkDrivenDevelopment">Source on GitHub</a>
+    <a href="https://github.com/carlemil/VoiceDrivenDevelopment">Source on GitHub</a>
   </div>
 </footer>
 </body>

@@ -6,7 +6,7 @@ VoiceDrivenDevelopment is a local web app that sits between you and an AI builde
 
 [Homepage](https://carlemil.github.io/VoiceDrivenDevelopment/) · [User guide](docs/USER-GUIDE.md) · [Host notes](docs/HOST-NOTES.md)
 
-![The VoiceDrivenDevelopment UI: a status bar on top, conversation on the left, the live prototype in the middle, claims, tests and decisions on the right](docs/assets/screenshot.png)
+![The VoiceDrivenDevelopment UI: a status line and step rail on top, conversation on the left, the live prototype in the middle, claims, tests and decisions on the right](docs/assets/screenshot.png)
 
 ## Why
 
