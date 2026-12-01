@@ -69,10 +69,19 @@ a { color: var(--accent); }
 .settings-menu > summary:hover, .settings-menu[open] > summary { color: var(--text); background: var(--code-bg); }
 .settings-menu > summary svg { transition: transform .3s; }
 .settings-menu[open] > summary svg { transform: rotate(60deg); }
-.settings-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 260px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
-.settings-popover .toggle { white-space: nowrap; }
-.settings-popover .danger { color: var(--bad); }
-.settings-popover hr { align-self: stretch; margin: 2px 0; border: none; border-top: 1px solid var(--border); }
+/* The cogwheel menu: plain rows that highlight on hover, grouped by thin separators. */
+.settings-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; min-width: 240px; max-width: min(360px, 90vw); padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); font-size: 13px; }
+.settings-popover .menu-item { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 4px 12px 4px 32px; border: none; border-radius: 5px; background: none; color: var(--text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.settings-popover .menu-item:hover:not(:disabled), .settings-popover .menu-item:focus-visible { background: var(--code-bg); outline: none; }
+.settings-popover .menu-item:disabled { color: var(--muted); cursor: default; }
+.settings-popover .menu-item.danger { color: var(--bad); }
+.settings-popover .menu-check { position: absolute; left: 12px; color: var(--accent); }
+.settings-popover .menu-item[aria-current] { font-weight: 600; }
+.settings-popover .menu-label { padding: 6px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.settings-popover .menu-projects { display: flex; flex-direction: column; max-height: 40vh; overflow-y: auto; }
+.settings-popover .menu-toggle input { position: absolute; left: 11px; margin: 0; }
+.settings-popover .menu-label, .settings-popover .menu-error { padding-left: 32px; }
+.settings-popover hr { margin: 4px 6px; border: none; border-top: 1px solid var(--border); }
 @media (max-width: 1100px) {
   .topbar { height: auto; flex-wrap: wrap; row-gap: 4px; padding: 6px 16px; }
   .topbar > .activity { flex-basis: 100%; order: 3; padding-left: 0; border-left: none; }
@@ -95,6 +104,7 @@ a { color: var(--accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .welcome { padding: 48px; max-width: 640px; }
+.welcome-buttons { display: flex; gap: 8px; }
 .error-banner { display: flex; gap: 12px; align-items: flex-start; padding: 8px 16px; background: var(--bad-bg); color: var(--bad); border-bottom: 1px solid var(--border); }
 .error-banner pre { flex: 1; max-height: 160px; margin: 0; background: transparent; color: inherit; }
 
@@ -292,9 +302,10 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .pane-body { display: flex; flex-direction: column; min-height: 0; }
 .pane-grow:not(.pane-sized) > .pane-body { flex: 1 1 auto; }
 /* A column whose filling panel was given a height or moved away: the last open panel takes the free space,
-   so nothing is left empty below it. A folded last panel passes it to the one above. */
+   so nothing is left empty below it. A folded last panel passes it to the one above. It grows but never shrinks:
+   when the panels above already fill the column, it keeps its own height and the column scrolls. */
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child:not(:has(> .pane-body > details:not([open]))),
-.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])):not(:has(> .pane-body > details:not([open]))) { flex: 1 1 auto; }
+.col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])):not(:has(> .pane-body > details:not([open]))) { flex: 1 0 auto; }
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child > .pane-body,
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:has(+ .pane:last-child > .pane-body > details:not([open])) > .pane-body { flex: 1 1 auto; }
 .col:not(:has(> .pane-grow:not(.pane-sized))) > .pane:last-child .builder-log ol { max-height: none; }
