@@ -1,6 +1,5 @@
 import type { Decision, ProjectState } from '@tdd/shared';
 import { post } from '../api.ts';
-import { CollapsiblePanel } from '../layout/Collapsible.tsx';
 
 const GROUPS: { kind: Decision['kind']; title: string }[] = [
   { kind: 'requirement', title: 'Requirements' },
@@ -12,8 +11,8 @@ const GROUPS: { kind: Decision['kind']; title: string }[] = [
 export function Decisions({ state }: { state: ProjectState }) {
   const all = Object.values(state.decisions).sort((a, b) => a.id.localeCompare(b.id));
   return (
-    <CollapsiblePanel id="decisions" title="Decisions" className="decisions"
-      badge={all.length > 0 && <span className="count">{all.length}</span>}>
+    <section className="panel decisions" aria-label="Decisions">
+      <h2>Decisions</h2>
       {all.length === 0 && <p className="empty">Your answers, rejections and the builder's assumptions are recorded here.</p>}
       {GROUPS.map(g => {
         const items = all.filter(d => d.kind === g.kind);
@@ -35,6 +34,6 @@ export function Decisions({ state }: { state: ProjectState }) {
         );
       })}
       <a href={`/api/projects/${state.name}/decisions`} target="_blank" rel="noreferrer">Open DECISIONS.md</a>
-    </CollapsiblePanel>
+    </section>
   );
 }

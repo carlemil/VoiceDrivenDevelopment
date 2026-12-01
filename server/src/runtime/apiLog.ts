@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ApiLogEntry } from '@tdd/shared';
 
-/** An HTTP log entry from a program output line that starts with the stack's apiLogPrefix. */
-export function parseApiLine(line: string, prefix: string): ApiLogEntry | undefined {
-  if (!line.startsWith(prefix)) return undefined;
+const PREFIX = '@@API ';
+
+export function parseApiLine(line: string): ApiLogEntry | undefined {
+  if (!line.startsWith(PREFIX)) return undefined;
   try {
-    const e = JSON.parse(line.slice(prefix.length)) as ApiLogEntry;
+    const e = JSON.parse(line.slice(PREFIX.length)) as ApiLogEntry;
     return typeof e.method === 'string' && typeof e.path === 'string' ? e : undefined;
   } catch {
     return undefined;

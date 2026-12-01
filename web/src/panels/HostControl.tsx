@@ -36,25 +36,8 @@ function Cog() {
   );
 }
 
-export interface ProjectMenu {
-  names: string[];
-  current?: string;
-  onOpen: (name: string) => void;
-  /** Opens the New project dialog, which lives outside the menu so closing the menu doesn't hide it. */
-  onCreate: () => void;
-  /** Opens the Import project dialog. */
-  onImport: () => void;
-  /** Deletes the current project, after asking. */
-  onDelete: () => void;
-}
-
-export interface MenuAction { label: string; onClick: () => void; disabled?: boolean }
-
-/**
- * The cogwheel menu: switch or create a project, the prototype's actions (reload, restart, open in a tab),
- * Auto-restart and Reset layout. Closes on Escape, a click outside it, or after an action.
- */
-export function SettingsMenu({ host, connected, layout, projects, actions = [] }: { host?: HostStatus; connected: boolean; layout: boolean; projects: ProjectMenu; actions?: MenuAction[] }) {
+/** The cogwheel menu: Auto-restart and Reset layout. Closes on Escape or a click outside it. */
+export function SettingsMenu({ host, connected, layout }: { host?: HostStatus; connected: boolean; layout: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -70,33 +53,13 @@ export function SettingsMenu({ host, connected, layout, projects, actions = [] }
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
   }, []);
-  const closeMenu = () => { if (menu.current) menu.current.open = false; };
+  if (!host?.canRestart && !layout) return null;
   return (
     <details className="settings-menu" ref={menu}>
       <summary aria-label="Settings" title="Settings"><Cog /></summary>
       <div className="settings-popover" role="group" aria-label="Settings">
-        {projects.names.length > 0 && (
-          <>
-            <div className="menu-label" id="menu-projects">Projects</div>
-            <div className="menu-projects" role="group" aria-labelledby="menu-projects">
-              {projects.names.map(n => (
-                <button key={n} type="button" className="menu-item" aria-current={n === projects.current ? 'true' : undefined}
-                  onClick={() => { closeMenu(); if (n !== projects.current) projects.onOpen(n); }}>
-                  <span className="menu-check" aria-hidden="true">{n === projects.current ? '✓' : ''}</span>{n}
-                </button>
-              ))}
-            </div>
-            <hr />
-          </>
-        )}
-        <button type="button" className="menu-item" onClick={() => { closeMenu(); projects.onCreate(); }}>Create project…</button>
-        <button type="button" className="menu-item" onClick={() => { closeMenu(); projects.onImport(); }}>Import project…</button>
-        {projects.current && <button type="button" className="menu-item danger" onClick={() => { closeMenu(); projects.onDelete(); }}>Delete project…</button>}
-        {actions.length > 0 && <hr />}
-        {actions.map(a => <button key={a.label} type="button" className="menu-item" disabled={a.disabled} onClick={() => { closeMenu(); a.onClick(); }}>{a.label}</button>)}
-        {(host?.canRestart || layout) && <hr />}
         {host?.canRestart && (
-          <label className="menu-item menu-toggle" title="Restart the host automatically whenever its code changes, as soon as no project is in the middle of a step.">
+          <label className="toggle" title="Restart the host automatically whenever its code changes, as soon as no project is in the middle of a step.">
             <input
               type="checkbox"
               role="switch"
@@ -109,9 +72,9 @@ export function SettingsMenu({ host, connected, layout, projects, actions = [] }
           </label>
         )}
         {layout && (
-          <button type="button" className="menu-item" onClick={resetLayout} title="Put every panel back in its original place and size.">Reset layout</button>
+          <button type="button" onClick={resetLayout} title="Put every panel back in its original place and size.">Reset layout</button>
         )}
-        {error && <span role="alert" className="error-text menu-error">{error}</span>}
+        {error && <span role="alert" className="error-text">{error}</span>}
       </div>
     </details>
   );

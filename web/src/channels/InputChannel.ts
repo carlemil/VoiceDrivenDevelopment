@@ -1,6 +1,7 @@
 /**
- * Where user utterances come from: typed text, or voice dictated into the same box (Web Speech API).
- * The pipeline does not care which; both end in POST /api/projects/:name/utterance with { text, channel }.
+ * Where user utterances come from. v1 has only the text channel; a voice channel (Web Speech API)
+ * implements the same interface later and the pipeline does not change: both end in
+ * POST /api/projects/:name/utterance with { text, channel }.
  */
 export interface InputChannel {
   readonly id: 'text' | 'voice';

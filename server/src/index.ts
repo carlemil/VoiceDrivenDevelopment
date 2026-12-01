@@ -8,10 +8,6 @@ import { hub } from './ws.ts';
 import { projects } from './projects/manager.ts';
 import { registerPipelineRoutes } from './pipeline/routes.ts';
 import { hostStatus, requestRestart, setAutoRestart, startRestartWatcher } from './hostRestart.ts';
-import { refreshPath } from './stack/validate.ts';
-
-// the PATH this process started with may be stale or missing standard folders; see refreshPath
-refreshPath();
 
 const app = Fastify({ logger: { level: process.env.TDD_LOG_LEVEL ?? 'warn' }, bodyLimit: 1024 * 1024 });
 
@@ -71,25 +67,12 @@ app.get('/api/health', async () => ({ ok: true, fakeBuilder: config.fakeBuilder,
 
 app.get('/api/projects', async () => projects.list());
 
-app.post<{ Body: { name?: string; stack?: string } }>('/api/projects', async (req, reply) => {
+app.post<{ Body: { name?: string } }>('/api/projects', async (req, reply) => {
   const name = String(req.body?.name ?? '').trim();
-  const p = await projects.create(name, req.body?.stack ? String(req.body.stack) : undefined);
+  const p = await projects.create(name);
   reply.code(201);
   return p.state();
 });
-
-/** What Import project would do with this source (a GitHub address or a folder), and the name it suggests. */
-app.get<{ Querystring: { source?: string } }>('/api/import/check', async (req) => projects.checkImport(String(req.query.source ?? '')));
-
-/** A project from existing code: clones a repository (web or local) or copies a folder. */
-app.post<{ Body: { name?: string; source?: string } }>('/api/projects/import', async (req, reply) => {
-  const p = await projects.importProject(String(req.body?.name ?? ''), String(req.body?.source ?? ''));
-  reply.code(201);
-  return p.state();
-});
-
-/** Moves the project to .projects/.deleted (not erased). 409 while it is in the middle of a step. */
-app.post<{ Params: { name: string } }>('/api/projects/:name/delete', async (req) => ({ ok: true, movedTo: await projects.remove(req.params.name) }));
 
 app.get<{ Params: { name: string } }>('/api/projects/:name/state', async (req) => projects.get(req.params.name).state());
 
@@ -104,34 +87,11 @@ app.get<{ Params: { name: string } }>('/api/projects/:name/decisions', async (re
   return projects.get(req.params.name).decisionsMarkdown();
 });
 
-/** The project, or 409 while it has no approved stack (there is nothing to run yet). */
-function withStack(name: string) {
-  const p = projects.get(name);
-  if (p.needsStack()) throw Object.assign(new Error('approve a stack first'), { statusCode: 409 });
-  return p;
-}
-
 app.post<{ Params: { name: string } }>('/api/projects/:name/restart-api', async (req) => {
-  const p = withStack(req.params.name);
+  const p = projects.get(req.params.name);
   await p.ready;
-  const pid = await p.restartLive();
-  return { ok: true, pid };
-});
-
-app.get<{ Params: { name: string } }>('/api/projects/:name/output', async (req) => projects.get(req.params.name).output);
-
-/** Run / Stop for programs that open their own window or only print output. */
-app.post<{ Params: { name: string } }>('/api/projects/:name/live/start', async (req) => {
-  const p = withStack(req.params.name);
-  await p.ready;
-  await p.startLive();
-  p.pushState();
-  return { ok: true };
-});
-
-app.post<{ Params: { name: string } }>('/api/projects/:name/live/stop', async (req) => {
-  await projects.get(req.params.name).stopLive();
-  return { ok: true };
+  await p.restartLiveApi();
+  return { ok: true, pid: p.live?.apiPid };
 });
 
 app.post<{ Params: { name: string } }>('/api/projects/:name/reload', async (req) => {
@@ -141,7 +101,7 @@ app.post<{ Params: { name: string } }>('/api/projects/:name/reload', async (req)
 });
 
 app.post<{ Params: { name: string } }>('/api/projects/:name/restart-servers', async (req) => {
-  const p = withStack(req.params.name);
+  const p = projects.get(req.params.name);
   p.setPhase('starting', 'Restarting the prototype');
   try {
     await p.startLive();

@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const ClaimIdSchema = z.string().regex(/^C-\d{4,}$/, 'claim ids look like C-0001');
 export type ClaimId = z.infer<typeof ClaimIdSchema>;
 
-export const EvidenceSchema = z.enum(['ui', 'api-log', 'persisted', 'output']);
+export const EvidenceSchema = z.enum(['ui', 'api-log', 'persisted']);
 export type Evidence = z.infer<typeof EvidenceSchema>;
 
 export const ClaimStatusSchema = z.enum([
@@ -45,8 +45,6 @@ export const ClaimSchema = z.object({
   apiLogFilter: ApiLogFilterSchema.optional(),
   supersedes: z.array(ClaimIdSchema),
   status: ClaimStatusSchema,
-  /** Why the host last changed the status, when it said (for example which test still fails). */
-  statusReason: z.string().optional(),
   verdict: VerdictSchema.optional(),
   testFiles: z.array(z.string()),
   decisionIds: z.array(z.string()),

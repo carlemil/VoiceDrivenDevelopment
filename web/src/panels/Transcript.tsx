@@ -12,10 +12,7 @@ export function Transcript({ state }: { state: ProjectState }) {
         {state.transcript.length === 0 && <li className="empty">No messages yet. Say what the software should do.</li>}
         {state.transcript.map(m => (
           <li key={m.seq} className={`msg msg-${m.who}`}>
-            <span className="who">
-              {m.who === 'you' ? 'You' : m.who === 'builder' ? 'Builder' : 'Host'}
-              {m.via === 'voice' && <span className="via" title="Spoken, not typed">🎤 spoken</span>}
-            </span>
+            <span className="who">{m.who === 'you' ? 'You' : m.who === 'builder' ? 'Builder' : 'Host'}</span>
             <span className="text">{m.text}</span>
           </li>
         ))}

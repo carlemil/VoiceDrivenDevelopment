@@ -27,7 +27,7 @@ You may write only `tests/e2e/**`, `tests/api/**`, `tests/locators/**` and appen
 2. `page.getByLabel(text)`
 3. `page.getByPlaceholder(text)`
 4. `page.getByText(text, { exact: true })`
-5. `page.getByTestId(TESTIDS.key)` — only if 1-4 cannot work; add the key to `contracts/testids.json` and report it. The host rejects a test id that is not in the contract.
+5. `page.getByTestId(TESTIDS.key)` — only if 1-4 cannot work; add the key to `contracts/testids.json` and report it.
 
 Chain from a named container when needed: `page.getByRole('list', { name: 'Todos' }).getByRole('listitem')`.
 

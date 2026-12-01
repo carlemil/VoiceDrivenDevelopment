@@ -1,4 +1,4 @@
-import { testPortKey, type Claim, type LogEvent, type ProjectState, type Question, type TranscriptEntry } from '@tdd/shared';
+import type { Claim, LogEvent, ProjectState, Question, TranscriptEntry } from '@tdd/shared';
 
 /**
  * Rebuilds the materialised view of a project from its event log.
@@ -29,7 +29,6 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
     switch (e.type) {
       case 'utterance':
         say(e, 'you', e.text);
-        if (e.channel === 'voice') s.transcript[s.transcript.length - 1].via = 'voice';
         break;
       case 'question':
         openQuestions = e.questions;
@@ -71,7 +70,7 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
       }
       case 'claim_status': {
         const c = s.claims[e.claimId];
-        if (c) { c.status = e.status; c.statusReason = e.reason; }
+        if (c) c.status = e.status;
         break;
       }
       case 'decision': {
@@ -119,36 +118,7 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
         }
         break;
       case 'servers':
-        s.ports = { ...e.live, ...Object.fromEntries(Object.entries(e.test).map(([k, v]) => [testPortKey(k), v])) };
-        break;
-      case 'project_created':
-        if (e.template === 'auto') s.needsStack = true;
-        if (e.importedFrom) {
-          s.importedFrom = e.importedFrom;
-          say(e, 'host', `Imported the code from ${e.importedFrom}.`);
-        }
-        break;
-      case 'stack_proposed':
-        s.stackProposal = { runId: e.runId, hash: e.hash, summary: e.summary, manifest: e.manifest, missing: e.missing };
-        say(e, 'builder', `${e.summary}
-Proposed stack: ${e.manifest.name}. Review it and approve it before anything runs.`);
-        break;
-      case 'stack_approved':
-        if (s.stackProposal?.hash === e.hash) {
-          say(e, 'you', `Approved the stack: ${s.stackProposal.manifest.name}.`);
-          s.stackName = s.stackProposal.manifest.name;
-          s.stackProposal = undefined;
-          s.needsStack = false;
-        }
-        break;
-      case 'stack_rejected':
-        if (s.stackProposal?.hash === e.hash) {
-          say(e, 'you', `Rejected the stack ${s.stackProposal.manifest.name}: ${e.comment}`);
-          s.stackProposal = undefined;
-        }
-        break;
-      case 'tool_install':
-        say(e, 'host', e.ok ? `${e.cmd} is installed.` : `The installer for ${e.cmd} failed: ${e.detail}`);
+        s.ports = { web: e.live.web, api: e.live.api, testWeb: e.test.web, testApi: e.test.api };
         break;
       case 'note':
         say(e, 'host', e.text);

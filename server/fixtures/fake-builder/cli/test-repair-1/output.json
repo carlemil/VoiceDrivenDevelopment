@@ -1,6 +1,0 @@
-{
-  "claimId": "C-0001",
-  "locatorFile": "tests/locators/C-0001.js",
-  "changed": true,
-  "explanation": "The greet command was renamed to hi; the locator now types \"hi\". The behaviour is the same."
-}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ApiLogEntry, HostStatus, OutputLine, ProgressLine, ProjectState, ProjectSummary, WsMessage } from '@tdd/shared';
+import type { ApiLogEntry, HostStatus, ProgressLine, ProjectState, ProjectSummary, WsMessage } from '@tdd/shared';
 
 export async function post<T = unknown>(path: string, body: unknown = {}): Promise<T> {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -10,10 +10,7 @@ export async function post<T = unknown>(path: string, body: unknown = {}): Promi
 
 export async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  }
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
   return (await res.json()) as T;
 }
 
@@ -23,15 +20,13 @@ export interface Store {
   state?: ProjectState;
   progress: (ProgressLine & { runId: string })[];
   apiLog: ApiLogEntry[];
-  /** Output of the running program (stacks without a web preview). */
-  output: OutputLine[];
   reloadToken: number;
   host?: HostStatus;
 }
 
 /** Live view of the host: project list over the websocket, plus the selected project's state, progress and API log. */
 export function useHost(project: string | undefined) {
-  const [store, setStore] = useState<Store>({ connected: false, projects: [], progress: [], apiLog: [], output: [], reloadToken: 0 });
+  const [store, setStore] = useState<Store>({ connected: false, projects: [], progress: [], apiLog: [], reloadToken: 0 });
   const projectRef = useRef(project);
   projectRef.current = project;
   const refreshRef = useRef<() => Promise<void>>(async () => {});
@@ -61,7 +56,6 @@ export function useHost(project: string | undefined) {
             case 'state': return { ...s, state: msg.state };
             case 'progress': return { ...s, progress: [...s.progress.slice(-400), { ...msg.line, runId: msg.runId }] };
             case 'api_log': return { ...s, apiLog: [...s.apiLog.slice(-500), msg.entry] };
-            case 'output': return { ...s, output: [...s.output.slice(-500), msg.line] };
             case 'reload': return { ...s, reloadToken: s.reloadToken + 1 };
             default: return s;
           }
@@ -74,17 +68,16 @@ export function useHost(project: string | undefined) {
 
   const refresh = useCallback(async () => {
     if (!project) return;
-    const [state, apiLog, output] = await Promise.all([
+    const [state, apiLog] = await Promise.all([
       get<ProjectState>(`/api/projects/${project}/state`),
       get<ApiLogEntry[]>(`/api/projects/${project}/api-log`),
-      get<OutputLine[]>(`/api/projects/${project}/output`),
     ]);
-    if (projectRef.current === project) setStore(s => ({ ...s, state, apiLog, output }));
+    if (projectRef.current === project) setStore(s => ({ ...s, state, apiLog }));
   }, [project]);
   refreshRef.current = refresh;
 
   useEffect(() => {
-    setStore(s => ({ ...s, state: undefined, progress: [], apiLog: [], output: [] }));
+    setStore(s => ({ ...s, state: undefined, progress: [], apiLog: [] }));
     refresh().catch(() => {});
     get<ProjectSummary[]>('/api/projects').then(projects => setStore(s => ({ ...s, projects }))).catch(() => {});
   }, [project, refresh]);

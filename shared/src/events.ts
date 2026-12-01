@@ -1,6 +1,5 @@
 import type { ApiLogFilter, ClaimId, ClaimStatus, Evidence, Verdict } from './claims.ts';
 import type { Mode, Question } from './builder.ts';
-import type { StackManifest } from './stack.ts';
 
 export type Actor = 'user' | 'host' | 'builder';
 
@@ -31,14 +30,10 @@ export interface TestResult {
   error?: string;
 }
 
-export type ServerPorts = Record<string, number>;
-
-/** A program the proposed stack needs that is not on PATH, and how the host would install it. */
-export interface MissingTool { cmd: string; why: string; install?: { cmd: string; args: string[] } }
+export interface ServerPorts { web: number; api: number }
 
 export type EventBody =
-  /** `importedFrom`: the GitHub address or folder an imported project's code came from. */
-  | { type: 'project_created'; name: string; template: string; importedFrom?: string }
+  | { type: 'project_created'; name: string; template: string }
   | { type: 'utterance'; channel: 'text' | 'voice'; text: string }
   | { type: 'question'; runId: string; questions: Question[] }
   | { type: 'answer'; questionId: string; question: string; text: string }
@@ -60,12 +55,6 @@ export type EventBody =
   | { type: 'test_repair'; runId: string; claimId: ClaimId; files: string[]; diff: string; accepted?: boolean;
       explanation?: string }
   | { type: 'servers'; live: ServerPorts; test: ServerPorts; action: 'start' | 'restart_api' | 'stop' }
-  /** The builder's stack for a new project; nothing in it runs before stack_approved names the same hash. */
-  | { type: 'stack_proposed'; runId: string; sessionId?: string; summary: string; manifest: StackManifest; hash: string;
-      missing: MissingTool[] }
-  | { type: 'stack_approved'; hash: string }
-  | { type: 'stack_rejected'; hash: string; comment: string }
-  | { type: 'tool_install'; cmd: string; ok: boolean; detail: string }
   | { type: 'note'; text: string };
 
 export type LogEvent = Envelope & EventBody;

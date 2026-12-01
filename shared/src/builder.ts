@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { ApiLogFilterSchema, ClaimIdSchema, EvidenceSchema } from './claims.ts';
-import { StackManifestSchema } from './stack.ts';
 
-export const ModeSchema = z.enum(['setup', 'build', 'test-author', 'test-repair', 'summarize']);
+export const ModeSchema = z.enum(['build', 'test-author', 'test-repair', 'summarize']);
 export type Mode = z.infer<typeof ModeSchema>;
 
 export const QuestionSchema = z.object({
@@ -27,14 +26,10 @@ export const ProposedDecisionSchema = z.object({
   kind: z.enum(['requirement', 'constraint', 'assumption']),
 });
 
-/** A package the builder asks the host to add to the stack's package list (npm package.json, pip requirements). */
 export const DependencySchema = z.object({
-  /** Web preset only: which package the dependency belongs to. */
-  workspace: z.enum(['app/web', 'app/api']).optional(),
-  /** npm name (optionally @scope/), or a PyPI name, optionally with extras: "Markdown", "uvicorn[standard]". */
-  name: z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[A-Za-z0-9][A-Za-z0-9-._~]*(\[[A-Za-z0-9-._,]+\])?$/, 'package name'),
-  /** npm range ("^5.1.0") or pip specifier (">=3.5,<4"); a bare version means exactly that one. */
-  version: z.string().regex(/^[^\r\n#;]*$/, 'one line, no comments').optional(),
+  workspace: z.enum(['app/web', 'app/api']),
+  name: z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/, 'npm package name'),
+  version: z.string().optional(),
   dev: z.boolean().optional(),
 });
 export type Dependency = z.infer<typeof DependencySchema>;
@@ -55,8 +50,7 @@ export const TestAuthorOutputSchema = z.object({
     claimId: ClaimIdSchema,
     specFile: z.string(),
     locatorFile: z.string().optional(),
-    /** How the test reaches the program, in the stack's own words (e2e, api, cli, test port …). */
-    kind: z.string(),
+    kind: z.enum(['e2e', 'api']),
   })),
   testidsAdded: z.array(z.string()),
   notes: z.string().optional(),
@@ -74,16 +68,6 @@ export const TestRepairOutputSchema = z.object({
   }).optional(),
 });
 export type TestRepairOutput = z.infer<typeof TestRepairOutputSchema>;
-
-/** Setup round of a project whose stack the builder chooses: the skeleton and harness are written, the manifest returned. */
-export const SetupOutputSchema = z.object({
-  /** 2-4 sentences for the user: which stack, and why it fits what they asked for. */
-  summary: z.string(),
-  /** How the host works with the project. It is written to stack.json only after the user approves it. */
-  manifest: StackManifestSchema,
-  changedFiles: z.array(z.string()),
-});
-export type SetupOutput = z.infer<typeof SetupOutputSchema>;
 
 export const SummarizeOutputSchema = z.object({ summary: z.string() });
 export type SummarizeOutput = z.infer<typeof SummarizeOutputSchema>;

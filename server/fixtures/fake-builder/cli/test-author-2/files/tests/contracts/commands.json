@@ -1,5 +1,0 @@
-{
-  "hello": "the skeleton greeting",
-  "greet": "greets someone by name",
-  "--version": "prints the version"
-}

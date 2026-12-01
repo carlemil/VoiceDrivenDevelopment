@@ -1,5 +1,4 @@
 import type { Mode } from '@tdd/shared';
-import type { WritePolicy } from '../../../hooks/rules.mjs';
 
 export interface RunRequest {
   runId: string;
@@ -17,10 +16,6 @@ export interface RunRequest {
   timeoutMs: number;
   /** Claim ids the run is about (used by the fake builder to pick files). */
   claimIds?: string[];
-  /** Write policy from the project's stack, handed to the guard hook. */
-  policy?: WritePolicy;
-  /** System prompt to append (default: prompts/<mode>.system.md). */
-  systemPromptFile?: string;
   onProgress: (type: 'text' | 'tool' | 'hook' | 'info' | 'error', text: string) => void;
 }
 

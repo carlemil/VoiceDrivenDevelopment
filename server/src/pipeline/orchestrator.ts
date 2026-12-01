@@ -3,8 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   formatClaimId, PROTECTED_STATUSES,
-  type BuildOutput, type Claim, type ClaimId, type ClaimStatus, type LogEvent, type Mode, type SetupOutput, type StackManifest,
-  type TestResult, type VerdictKind,
+  type BuildOutput, type Claim, type ClaimId, type ClaimStatus, type LogEvent, type Mode, type TestResult, type VerdictKind,
 } from '@tdd/shared';
 import { config } from '../config.ts';
 import type { Project } from '../projects/manager.ts';
@@ -14,28 +13,22 @@ import { FakeRunner } from '../builder/fakeRunner.ts';
 import { enforceWritePolicy } from '../builder/guard.ts';
 import type { BuilderRunner, RunResult } from '../builder/types.ts';
 import {
-  buildPrompt, compileFixPrompt, interviewAnswersPrompt, INTERRUPTED_PROMPT, manifestProblemsPrompt, parseOutput,
-  RECOVER_PROMPT, schemaFor, setupPrompt, stackRejectedPrompt, testAuthorPrompt, testRepairPrompt,
+  buildPrompt, compileFixPrompt, interviewAnswersPrompt, INTERRUPTED_PROMPT, parseOutput, RECOVER_PROMPT,
+  schemaFor, testAuthorPrompt, testRepairPrompt,
 } from '../builder/prompts.ts';
-import { observe, runTests, testFiles, withTestInstance } from './testRun.ts';
-import { addNpm, addRequirements } from './dependencies.ts';
-import { contractHandles, lintClaimTests, unlistedHandles } from './lint.ts';
-import { matchAny, policyFrom, setupPolicy, type WritePolicy } from '../../../hooks/rules.mjs';
-import { findOnPath, prepare } from '../stack/manifest.ts';
-import { hashManifest, missingTools, refreshPath, validateManifest } from '../stack/validate.ts';
-import { systemPromptFile } from '../stack/prompt.ts';
-import type { StackInstance } from '../runtime/instance.ts';
-import type { StackCommand } from '@tdd/shared';
+import { ariaSnapshot, runPlaywright, specFiles, withTestInstance } from './tests.ts';
+import { lintClaimTests } from './lint.ts';
 
 const runner: BuilderRunner = config.fakeBuilder ? new FakeRunner() : new ClaudeRunner();
 
 const TOOLS: Record<Mode, string> = {
-  'setup': 'Read,Edit,Write,Glob,Grep',
   'build': 'Read,Edit,Write,Glob,Grep',
   'test-author': 'Read,Edit,Write,Glob,Grep',
   'test-repair': 'Read,Edit,Glob,Grep',
   'summarize': '',
 };
+
+const PERSIST_STEP = 'Click "Restart API", then "Reload prototype"; it is still there.';
 
 export class HttpError extends Error {
   constructor(readonly statusCode: number, message: string) { super(message); }
@@ -120,38 +113,6 @@ export class Orchestrator {
     this.kick();
   }
 
-  /** You approved the proposed stack: write it, install missing tools and dependencies, start the program. */
-  approveStack(hash: string) {
-    const prop = this.p.state().stackProposal;
-    if (!prop) throw new HttpError(409, 'there is no stack waiting for approval');
-    if (prop.hash !== hash || hashManifest(prop.manifest) !== hash) throw new HttpError(409, 'the proposed stack changed; review it again');
-    // stack.json first, so nothing can fall back to another stack once the approval is logged
-    this.p.applyStack(prop.manifest);
-    this.p.append({ type: 'stack_approved', hash }, 'user');
-    const m = prop.manifest;
-    this.enqueue(async () => {
-      this.p.applyStack(m); // again, so what is committed is exactly what you approved
-      await this.p.git.commitAll(`iter-0: stack ${m.name}`, { withStack: true });
-      await this.finishStack(m);
-    });
-  }
-
-  /** On load: the stack is approved but a program it needs is missing; install it before anything else runs. */
-  finishStackLater() {
-    this.enqueue(() => this.finishStack(this.p.stack));
-  }
-
-  /** You rejected it: the builder gets your comment in the same conversation. */
-  rejectStack(hash: string, comment: string) {
-    const prop = this.p.state().stackProposal;
-    if (!prop || prop.hash !== hash) throw new HttpError(409, 'there is no such stack waiting for approval');
-    if (!comment?.trim()) throw new HttpError(400, 'say what should change');
-    const proposed = this.p.log.all().findLast(e => e.type === 'stack_proposed');
-    const sessionId = proposed?.type === 'stack_proposed' ? proposed.sessionId : undefined;
-    this.p.append({ type: 'stack_rejected', hash, comment: comment.trim() }, 'user');
-    this.enqueue(() => this.setup({ comment: comment.trim(), sessionId }));
-  }
-
   revokeDecision(id: string) {
     const d = this.p.state().decisions[id];
     if (!d) throw new HttpError(404, `no decision ${id}`);
@@ -211,11 +172,6 @@ export class Orchestrator {
     for (;;) {
       if (this.p.phase === 'error') return;
       const s = this.p.state();
-      if (this.p.needsStack()) {
-        if (s.stackProposal) return this.p.setPhase('awaiting_stack_approval', s.stackProposal.manifest.name);
-        if (this.p.pendingUtterances().length) { await this.setup({}); continue; }
-        return this.p.setPhase('idle');
-      }
       if (s.pendingQuestions.length) return this.p.setPhase('interviewing');
       if (s.pendingRepair) return this.p.setPhase('awaiting_repair_review', s.pendingRepair.claimId);
       const claims = Object.values(s.claims);
@@ -274,9 +230,7 @@ export class Orchestrator {
       resumeSessionId: opts.resume,
       newSessionId: opts.newSession,
       tools: opts.tools ?? TOOLS[mode],
-      policy: this.policy(mode),
-      systemPromptFile: mode === 'setup' || mode === 'summarize' ? undefined : systemPromptFile(mode, this.p.stack, this.p.dir),
-      timeoutMs: opts.timeoutMs ?? (mode === 'build' || mode === 'setup' ? config.timeouts.buildMs : config.timeouts.testAuthorMs),
+      timeoutMs: opts.timeoutMs ?? (mode === 'build' ? config.timeouts.buildMs : config.timeouts.testAuthorMs),
       claimIds: opts.claimIds,
       onProgress: (type, text) => this.p.progress(runId, type, text),
     });
@@ -311,17 +265,8 @@ export class Orchestrator {
     return { runId, res, output: parsed.data };
   }
 
-  /** Which files a run may write: anything but the host's files in setup, else what the stack allows. */
-  private policy(mode: Mode): WritePolicy {
-    if (mode === 'setup') return setupPolicy();
-    const policy = policyFrom(this.p.stack.paths);
-    // The host edits the package list itself (addDependencies); the guard must not revert that.
-    const dep = this.p.stack.dependencies?.file;
-    return dep ? { ...policy, hostManaged: [...policy.hostManaged, dep] } : policy;
-  }
-
   private async guard(mode: Mode, runId: string) {
-    const reverted = await enforceWritePolicy(this.p.git, this.p.dir, mode, this.policy(mode));
+    const reverted = await enforceWritePolicy(this.p.git, this.p.dir, mode);
     if (reverted.length) {
       this.p.append({ type: 'guard_revert', runId, paths: reverted });
       this.p.progress(runId, 'hook', `Reverted changes to: ${reverted.join(', ')}`);
@@ -367,94 +312,6 @@ export class Orchestrator {
       }
     }
     return lines;
-  }
-
-  // ---------- stack setup ----------
-
-  /** The builder chooses the stack, writes the skeleton and proposes a manifest for you to approve. */
-  private async setup(opts: { comment?: string; sessionId?: string }) {
-    const p = this.p;
-    p.setPhase('setting_up', opts.comment ? 'Revising the stack' : 'Choosing the stack');
-    this.retryStep = () => this.setup(opts);
-    let sessionArgs: { resume?: string; newSession?: string };
-    let prompt: string;
-    if (opts.comment && opts.sessionId) {
-      sessionArgs = { resume: opts.sessionId };
-      prompt = stackRejectedPrompt(opts.comment);
-    } else {
-      sessionArgs = { newSession: randomUUID() };
-      const messages = this.sinceLastBuild(0, p.log.nextSeq - 1);
-      if (opts.comment) messages.push(`User rejected an earlier stack proposal: ${opts.comment}`);
-      prompt = setupPrompt({ project: p.name, messages, importedFrom: p.state().importedFrom });
-    }
-    let run = await this.runStructured('setup', prompt, sessionArgs);
-    await this.guard('setup', run.runId);
-    let output = run.output as SetupOutput;
-    for (let round = 0; ; round++) {
-      const problems = validateManifest(output.manifest);
-      if (!problems.length) break;
-      const session = run.res.sessionId;
-      if (round >= 2 || !session) throw new Error(`The proposed stack still has problems:\n${problems.map(x => `- ${x}`).join('\n')}`);
-      p.progress(run.runId, 'info', `The manifest has problems; asking the builder to fix them:\n${problems.join('\n')}`);
-      run = await this.runStructured('setup', manifestProblemsPrompt(problems), { resume: session });
-      await this.guard('setup', run.runId);
-      output = run.output as SetupOutput;
-    }
-    refreshPath();
-    const m = output.manifest;
-    p.append({
-      type: 'stack_proposed', runId: run.runId, sessionId: run.res.sessionId ?? sessionArgs.resume ?? sessionArgs.newSession,
-      summary: output.summary, manifest: m, hash: hashManifest(m), missing: missingTools(m),
-    }, 'builder');
-    this.retryStep = undefined;
-  }
-
-  /** After approval: install missing tools, then the stack's dependencies, then start the program. */
-  private async finishStack(m: StackManifest) {
-    const p = this.p;
-    this.retryStep = () => this.finishStack(m);
-    refreshPath();
-    for (const tool of missingTools(m)) {
-      const install = m.requires.find(r => r.cmd === tool.cmd)?.install;
-      if (!install) continue;
-      p.setPhase('starting', `Installing ${tool.cmd}`);
-      let ok = false;
-      let detail = '';
-      try {
-        const cmd = prepare(install, p.dir, { ports: {}, instance: 'live' });
-        p.progress('setup', 'info', `${cmd.label} …`);
-        const r = await exec(cmd.file, cmd.args, {
-          cwd: cmd.cwd, env: cmd.env, windowsVerbatimArguments: cmd.verbatim, timeoutMs: install.timeoutMs ?? 30 * 60_000,
-          onLine: (line) => { if (line.trim()) p.progress('setup', 'info', line); },
-        });
-        ok = r.code === 0 && !r.timedOut;
-        detail = r.timedOut ? 'timed out' : (r.stderr || r.stdout).trim().split(/\r?\n/).slice(-3).join(' ');
-      } catch (err) {
-        detail = err instanceof Error ? err.message : String(err);
-      }
-      // what counts is whether the program is there now, not the installer's exit code: winget, for one, exits
-      // non-zero when the package is already installed and has no upgrade
-      refreshPath();
-      const found = findOnPath(tool.cmd);
-      if (found) { ok = true; detail = found; }
-      p.append({ type: 'tool_install', cmd: tool.cmd, ok, detail: detail.slice(0, 500) });
-    }
-    // an installer's exit code is not proof: look the programs up again on the refreshed PATH
-    refreshPath();
-    const still = missingTools(m);
-    if (still.length) {
-      throw new Error(`Not found on PATH: ${still.map(t => t.cmd).join(', ')}. Install ${still.length > 1 ? 'them' : 'it'} yourself if needed (or finish the installer), then press Retry to check again.`);
-    }
-    if (m.install.steps.length || m.install.once.length) {
-      p.setPhase('starting', 'Installing dependencies');
-      p.ready = p.install('setup');
-      await p.ready;
-      await p.git.commitAll('iter-0: install dependencies');
-    }
-    p.setPhase('starting', 'Starting the program');
-    p.started = p.startLive();
-    await p.started;
-    this.retryStep = undefined;
   }
 
   // ---------- build ----------
@@ -518,11 +375,11 @@ export class Orchestrator {
     }
 
     // dependencies + compile loop
-    p.setPhase('compiling', 'Installing and checking');
+    p.setPhase('compiling', 'Installing and type-checking');
     if (output.dependencies?.length) await this.addDependencies(output.dependencies, run.runId);
     let attempts = 0;
     for (;;) {
-      const errors = await this.check(p.stack.check);
+      const errors = await this.typecheck(['app/web', 'app/api']);
       if (!errors) break;
       if (attempts >= 2) {
         p.append({ type: 'compile_errors', runId: run.runId, errors: errors.slice(0, 8000) });
@@ -532,14 +389,14 @@ export class Orchestrator {
       attempts++;
       p.append({ type: 'compile_errors', runId: run.runId, errors: errors.slice(0, 8000) });
       p.setPhase('building', `Fixing compile errors (attempt ${attempts})`);
-      const fix = await this.runStructured('build', compileFixPrompt(errors, p.stack.checkName), { resume: sessionId });
+      const fix = await this.runStructured('build', compileFixPrompt(errors), { resume: sessionId });
       await this.guard('build', fix.runId);
       const fixed = fix.output as BuildOutput;
       if (fixed.mode === 'built') {
         output = { ...output, ...fixed, claims: fixed.claims?.length ? fixed.claims : output.claims };
         if (fixed.dependencies?.length) await this.addDependencies(fixed.dependencies, fix.runId);
       }
-      p.setPhase('compiling', 'Checking');
+      p.setPhase('compiling', 'Type-checking');
     }
 
     // commit and log
@@ -560,7 +417,7 @@ export class Orchestrator {
         type: 'claim',
         claim: {
           id, iteration: p.iteration, text: c.text,
-          verifyHow: p.stack.verifySteps[c.evidence] ? [...c.verifyHow, p.stack.verifySteps[c.evidence]] : c.verifyHow,
+          verifyHow: c.evidence === 'persisted' ? [...c.verifyHow, PERSIST_STEP] : c.verifyHow,
           evidence: c.evidence, apiLogFilter: c.apiLogFilter, supersedes,
         },
       }, 'builder');
@@ -577,30 +434,24 @@ export class Orchestrator {
   }
 
   private async addDependencies(deps: NonNullable<BuildOutput['dependencies']>, runId: string) {
-    const dep = this.p.stack.dependencies;
-    if (!dep) {
-      this.p.progress(runId, 'info', `Ignoring package requests (${deps.map(d => d.name).join(', ')}): this stack has no package list the host manages.`);
-      return;
+    const file = path.join(this.p.dir, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, string>>;
+    for (const d of deps) {
+      const key = d.dev ? 'devDependencies' : 'dependencies';
+      pkg[key] ??= {};
+      if (!pkg[key][d.name]) pkg[key][d.name] = d.version ?? 'latest';
     }
-    const file = path.join(this.p.dir, dep.file);
-    const added = dep.format === 'requirements' ? addRequirements(file, deps) : addNpm(file, deps);
-    if (!added.length) {
-      this.p.progress(runId, 'info', `Packages already listed in ${dep.file}: ${deps.map(d => d.name).join(', ')}`);
-      return;
-    }
-    this.p.progress(runId, 'info', `Adding packages to ${dep.file}: ${added.join(', ')}`);
-    await this.p.install(runId);
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+    this.p.progress(runId, 'info', `Adding packages: ${deps.map(d => d.name).join(', ')}`);
+    await this.p.npmInstall(runId);
   }
 
-  /** Runs the stack's check commands; returns their combined output when any of them fails. */
-  private async check(commands: StackCommand[]): Promise<string | undefined> {
+  private async typecheck(projects: string[]): Promise<string | undefined> {
+    const tsc = path.join(this.p.dir, 'node_modules', 'typescript', 'bin', 'tsc');
     const outputs: string[] = [];
-    const ports = await this.p.instancePorts();
-    for (const c of commands) {
-      const cmd = prepare(c, this.p.dir, { ports: ports.live, instance: 'live' });
-      const r = await exec(cmd.file, cmd.args, { cwd: cmd.cwd, env: cmd.env, windowsVerbatimArguments: cmd.verbatim, timeoutMs: c.timeoutMs ?? 180_000 });
-      if (r.timedOut) outputs.push(`# ${cmd.label}\ntimed out`);
-      else if (r.code !== 0) outputs.push(`# ${cmd.label}\n${(r.stdout + r.stderr).trim()}`);
+    for (const proj of projects) {
+      const r = await exec(process.execPath, [tsc, '--noEmit', '-p', proj], { cwd: this.p.dir, timeoutMs: 180_000 });
+      if (r.code !== 0) outputs.push(`# ${proj}\n${(r.stdout + r.stderr).trim()}`);
     }
     return outputs.length ? outputs.join('\n\n') : undefined;
   }
@@ -608,56 +459,13 @@ export class Orchestrator {
   // ---------- tests ----------
 
   private async suite(trigger: 'after_build' | 'manual' | 'after_repair'): Promise<TestResult[]> {
-    const specs = testFiles(this.p.dir, this.p.stack);
+    const specs = specFiles(this.p.dir);
     if (!specs.length) return [];
     this.p.setPhase('running_tests', `Running ${specs.length} test file${specs.length > 1 ? 's' : ''}`);
     const runId = `tests-${Date.now().toString(36)}`;
-    // name every file: a runner given no files may run none (it is not always one that discovers them)
-    const run = await withTestInstance(this.p, inst => runTests(this.p, inst, specs, l => this.p.progress(runId, 'info', l)));
+    const run = await withTestInstance(this.p, inst => runPlaywright(this.p, inst, [], l => this.p.progress(runId, 'info', l)));
     this.p.append({ type: 'test_run', runId, trigger, results: run.results, error: run.error });
-    if (!run.error) this.recoverUnwritten(run.results);
     return run.results;
-  }
-
-  /**
-   * A test that failed when it was written can pass later, typically once a build gave the test port what it
-   * lacked. A full-suite run where every result of such a claim passed makes it tested; one where some still
-   * fail keeps the status, with the first failing title as the reason.
-   */
-  private recoverUnwritten(results: TestResult[]) {
-    for (const c of Object.values(this.p.state().claims)) {
-      if (c.status !== 'test_failed_at_authoring' || !c.testFiles.length) continue;
-      const mine = results.filter(r => r.claimId === c.id);
-      if (!mine.length) continue;
-      const notPassed = mine.find(r => r.status !== 'passed');
-      if (!notPassed) this.status(c.id, 'tested', 'its test passes now');
-      else {
-        const reason = `still ${notPassed.status}: ${notPassed.title}`;
-        if (c.statusReason !== reason) this.status(c.id, 'test_failed_at_authoring', reason);
-      }
-    }
-  }
-
-  /**
-   * You asked for these claims' tests to be written again: remove the tests that never passed and put the
-   * claims back to confirmed, so the next step writes new ones against the program as it is now.
-   */
-  rewriteTests(claimIds: string[]) {
-    const claims = this.p.state().claims;
-    const stuck = claimIds.map(id => claims[id]).filter((c): c is Claim => Boolean(c));
-    if (!stuck.length || stuck.length !== claimIds.length) throw new HttpError(404, 'no such claim');
-    const wrong = stuck.filter(c => c.status !== 'test_failed_at_authoring');
-    if (wrong.length) throw new HttpError(409, `only a test that could not be written can be written again (${wrong.map(c => c.id).join(', ')})`);
-    this.enqueue(async () => {
-      for (const c of stuck) {
-        const files = c.testFiles.filter(f => fs.existsSync(path.join(this.p.dir, f)));
-        for (const f of files) fs.rmSync(path.join(this.p.dir, f), { force: true });
-        if (c.testFiles.length) this.p.append({ type: 'test_removed', claimId: c.id, files: c.testFiles, reason: 'you asked for the test to be written again' });
-        this.status(c.id, 'confirmed', 'you asked for the test to be written again');
-      }
-      await this.p.git.commitAll(`tests: remove ${stuck.map(c => c.id).join(' ')} to write them again`);
-      // advance() now finds them confirmed without tests and writes them in one test-author run
-    });
   }
 
   /** After a build: run the existing suite and sort every failure into superseded, repairable or regressed. */
@@ -686,18 +494,11 @@ export class Orchestrator {
     });
   }
 
-  private async repairOne(claim: Claim, result: TestResult, inst: StackInstance | undefined) {
-    const stack = this.p.stack;
-    const repairable = (f: string) => matchAny(f, stack.paths.locators);
-    const specFile = claim.testFiles.find(f => matchAny(f, stack.test.files)) ?? result.file;
-    const locatorFile = claim.testFiles.find(repairable)
-      ?? (stack.paths.locatorFile ? stack.paths.locatorFile.split('${claimId}').join(claim.id) : undefined);
-    if (!locatorFile) {
-      this.status(claim.id, 'regressed', 'the test fails and this stack has no locator files to repair');
-      return;
-    }
+  private async repairOne(claim: Claim, result: TestResult, inst: import('../runtime/procs.ts').PrototypeInstance) {
+    const specFile = claim.testFiles.find(f => f.endsWith('.spec.ts')) ?? result.file;
+    const locatorFile = claim.testFiles.find(f => f.startsWith('tests/locators/')) ?? `tests/locators/${claim.id}.ts`;
     const read = (rel: string) => { try { return fs.readFileSync(path.join(this.p.dir, rel), 'utf8'); } catch { return ''; } };
-    const snapshot = (await observe(this.p, inst))?.text ?? '';
+    const snapshot = await ariaSnapshot(this.p, inst.opts.web);
     const prompt = testRepairPrompt({
       claim, title: result.title, error: result.error ?? '', locatorFile, locatorSource: read(locatorFile),
       specFile, specSource: read(specFile), ariaSnapshot: snapshot,
@@ -713,21 +514,13 @@ export class Orchestrator {
     }
     await this.guard('test-repair', run.runId);
     const out = run.output as { changed: boolean; explanation: string; cannotRepair?: { reason: string; detail: string } };
-    const changed = (await this.p.git.changedPaths()).filter(repairable);
+    const changed = (await this.p.git.changedPaths()).filter(f => f.startsWith('tests/locators/'));
     if (out.cannotRepair || !out.changed || !changed.length) {
       await this.p.git.revert(changed);
       this.status(claim.id, 'regressed', out.cannotRepair ? `${out.cannotRepair.reason}: ${out.cannotRepair.detail}` : 'the test fails and no locator change fixes it');
       return;
     }
-    // a repair may not edit the contract, so it may only switch to handles already listed there
-    const handles = contractHandles(this.p.dir, stack);
-    const unlisted = changed.flatMap(f => unlistedHandles(stack, handles, f, read(f)));
-    if (unlisted.length) {
-      await this.p.git.revert(changed);
-      this.status(claim.id, 'regressed', `the locator repair uses handles that are not in the contract: ${unlisted.join('; ')}`);
-      return;
-    }
-    const rerun = await runTests(this.p, inst, [specFile]);
+    const rerun = await runPlaywright(this.p, inst, [specFile]);
     const green = rerun.results.length > 0 && rerun.results.every(r => r.status === 'passed');
     if (!green) {
       await this.p.git.revert(changed);
@@ -764,31 +557,19 @@ export class Orchestrator {
     for (const c of claims) if (c.apiLogFilter) apiLog[c.id] = p.apiLog.matching(c.apiLogFilter);
 
     await withTestInstance(p, async (inst) => {
-      const snapshot = (await observe(p, inst))?.text ?? '';
-      const testids = p.stack.paths.contracts.map(f => {
-        try { return fs.readFileSync(path.join(p.dir, f), 'utf8'); } catch { return ''; }
-      }).filter(Boolean).join('\n') || '{}';
-      const prompt = testAuthorPrompt({ claims, apiLog, ariaSnapshot: snapshot, testids, existingTests: testFiles(p.dir, p.stack) });
+      const snapshot = await ariaSnapshot(p, inst.opts.web);
+      let testids = '{}';
+      try { testids = fs.readFileSync(path.join(p.dir, 'contracts', 'testids.json'), 'utf8'); } catch { /* none */ }
+      const prompt = testAuthorPrompt({ claims, apiLog, ariaSnapshot: snapshot, testids, existingTests: specFiles(p.dir) });
       const run = await this.runStructured('test-author', prompt, { newSession: randomUUID(), claimIds: ids });
       await this.guard('test-author', run.runId);
       let out = run.output as { tests: { claimId: string; specFile: string; locatorFile?: string; kind: string }[] };
       const session = run.res.sessionId;
-      // Per claim, every file an answer in this step named; files the final answer replaced are removed before the commit.
-      const answered = new Map<string, Set<string>>();
-      const filesOf = (t: (typeof out)['tests'][number]) => [t.specFile, ...(t.locatorFile ? [t.locatorFile] : [])];
-      const named = (o: typeof out) => {
-        for (const t of o.tests) {
-          const s = answered.get(t.claimId) ?? new Set<string>();
-          filesOf(t).forEach(f => s.add(f));
-          answered.set(t.claimId, s);
-        }
-      };
-      named(out);
 
       // lint, with one round of feedback
       const lint = () => out.tests.flatMap(t => {
         const c = claims.find(x => x.id === t.claimId);
-        return c ? lintClaimTests(p.dir, p.stack, c, t.specFile, t.locatorFile) : [];
+        return c ? lintClaimTests(p.dir, c, t.specFile, t.locatorFile) : [];
       });
       let problems = [...lint(), ...(await this.typecheckTests())];
       if (problems.length && session) {
@@ -796,13 +577,12 @@ export class Orchestrator {
         const fix = await this.runStructured('test-author', `The host checked your tests and found problems. Fix them and return the structured answer again.\n\n${problems.map(x => `- ${x}`).join('\n')}`, { resume: session, claimIds: ids });
         await this.guard('test-author', fix.runId);
         out = fix.output as typeof out;
-        named(out);
         problems = [...lint(), ...(await this.typecheckTests())];
       }
 
       p.setPhase('running_tests', 'Running the new tests');
       const specs = out.tests.map(t => t.specFile).filter(f => fs.existsSync(path.join(p.dir, f)));
-      let results = specs.length ? (await runTests(p, inst, specs, l => p.progress(run.runId, 'info', l))).results : [];
+      let results = specs.length ? (await runPlaywright(p, inst, specs, l => p.progress(run.runId, 'info', l))).results : [];
       const failedIds = (rs: TestResult[]) => ids.filter(id => {
         const mine = rs.filter(r => r.claimId === id);
         return !mine.length || mine.some(r => r.status !== 'passed');
@@ -820,20 +600,11 @@ export class Orchestrator {
         ].join('\n'), { resume: session, claimIds: ids });
         await this.guard('test-author', retry.runId);
         out = retry.output as typeof out;
-        named(out);
         const specs2 = out.tests.map(t => t.specFile).filter(f => fs.existsSync(path.join(p.dir, f)));
-        results = specs2.length ? (await runTests(p, inst, specs2)).results : [];
+        results = specs2.length ? (await runPlaywright(p, inst, specs2)).results : [];
       }
 
       p.append({ type: 'test_run', runId: run.runId, trigger: 'after_authoring', results });
-      // A rename in a fix round leaves the old file behind (test authors can't delete): drop the files an earlier
-      // answer gave a claim that the final answer no longer gives it. Claims the final answer leaves out keep their files. revert removes a new file and
-      // restores one that was already committed.
-      const dropped = out.tests.flatMap(t => {
-        const kept = new Set(filesOf(t));
-        return [...(answered.get(t.claimId) ?? [])].filter(f => !kept.has(f) && fs.existsSync(path.join(p.dir, f)));
-      });
-      if (dropped.length) await p.git.revert(dropped);
       const failed = new Set(failedIds(results));
       const commit = (await p.git.commitAll(`tests: ${ids.join(' ')}`)) ?? (await p.git.head()) ?? '';
       for (const c of claims) {
@@ -851,8 +622,8 @@ export class Orchestrator {
   }
 
   private async typecheckTests(): Promise<string[]> {
-    const out = await this.check(this.p.stack.checkTests);
-    return out ? [`${this.p.stack.checkName} reported errors in the tests:\n${out.slice(0, 4000)}`] : [];
+    const out = await this.typecheck(['tests']);
+    return out ? [`TypeScript errors in tests:\n${out.slice(0, 4000)}`] : [];
   }
 }
 
@@ -863,19 +634,13 @@ export function busyProjectNames(): string[] {
   return [...orchestrators.entries()].filter(([, o]) => o.busy).map(([name]) => name);
 }
 
-/** Drops a project's orchestrator (its project is being deleted). */
-export function forgetOrchestrator(name: string) {
-  orchestrators.delete(name);
-}
-
-export function orchestratorFor(p: Project, opts: { finishStack?: boolean } = {}): Orchestrator {
+export function orchestratorFor(p: Project): Orchestrator {
   let o = orchestrators.get(p.name);
   if (!o) {
     o = new Orchestrator(p);
     orchestrators.set(p.name, o);
-    // pick up where the project left off once its servers are up (after finishing the stack, if asked)
-    if (opts.finishStack) o.finishStackLater();
-    else o.kick();
+    // pick up where the project left off once its servers are up
+    o.kick();
   }
   return o;
 }

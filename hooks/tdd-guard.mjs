@@ -1,18 +1,16 @@
 #!/usr/bin/env node
-// PreToolUse guard for the VoiceDrivenDevelopment builder.
+// PreToolUse guard for the TalkDrivenDevelopment builder.
 // Zero dependencies. Reads the hook payload on stdin, decides, prints a deny
 // decision (or nothing), appends every decision to <root>/tdd/hook.log.
 //
 // Usage (as a hook command):
-//   node tdd-guard.mjs --mode build|test-author|test-repair --root <projectDir> [--policy <base64 json>]
+//   node tdd-guard.mjs --mode build|test-author|test-repair --root <projectDir>
 //   node tdd-guard.mjs --read-only --root <projectDir>
 //   node tdd-guard.mjs --deny-all --root <projectDir>
-// The policy comes from the host (the project's stack manifest), never from a file the builder can write.
-// Without --policy the default web preset's policy applies.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { READ_DENY, defaultPolicyFor, matchAny, mayWrite } from './rules.mjs';
+import { READ_DENY, matchAny, mayWrite } from './rules.mjs';
 
 const args = process.argv.slice(2);
 function flag(name) {
@@ -23,10 +21,6 @@ const mode = args.includes('--read-only') ? 'read-only'
   : args.includes('--deny-all') ? 'deny-all'
   : (flag('--mode') ?? 'build');
 const rootArg = flag('--root');
-let policy = defaultPolicyFor();
-if (flag('--policy')) {
-  try { policy = JSON.parse(Buffer.from(flag('--policy'), 'base64').toString('utf8')); } catch { policy = undefined; }
-}
 
 function norm(p) {
   return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -81,7 +75,6 @@ const stamp = new Date().toISOString();
 
 const root = rootArg ? realResolve(process.cwd(), rootArg) : undefined;
 if (!root) deny('no --root configured');
-if (!policy || !policy.allow || !Array.isArray(policy.never)) deny('the write policy could not be read');
 
 if (mode === 'deny-all') {
   log(root, `${stamp} DENY ${toolName} (deny-all) ${JSON.stringify(toolInput).slice(0, 300)}`);
@@ -121,7 +114,7 @@ if (mode === 'read-only') {
   process.exit(0);
 }
 
-const decision = mayWrite(mode, rel, policy);
+const decision = mayWrite(mode, rel);
 if (!decision.ok) {
   log(root, `${stamp} DENY ${toolName} ${rel}`);
   deny(decision.reason);

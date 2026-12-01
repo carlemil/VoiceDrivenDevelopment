@@ -15,53 +15,22 @@ async function say(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
-/** Dictates `text` through the microphone button, with a stand-in for the browser's speech recognition. */
-async function speak(page: Page, text: string) {
-  await page.getByRole('button', { name: 'Start voice input' }).click();
-  await page.evaluate(t => {
-    const rec = (window as unknown as { __rec: { onresult: (e: unknown) => void } }).__rec;
-    rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] });
-  }, text);
-  await page.getByRole('button', { name: 'Stop voice input' }).click();
-  await expect(page.getByRole('textbox', { name: 'Message input' })).toHaveValue(text);
-  await page.getByRole('button', { name: 'Send' }).click();
-}
-
-function logEvents(): { type: string; channel?: string }[] {
-  return fs.readFileSync(path.join(projectDir, 'tdd', 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-}
-
 function logTypes(): string[] {
   return fs.readFileSync(path.join(projectDir, 'tdd', 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).type);
 }
 
 test('talk, verify, test, refactor and repair a todo prototype', async ({ page }) => {
-  // Headless browsers cannot hear; this stands in for the Web Speech API so the microphone path is exercised.
-  await page.addInitScript(() => {
-    class FakeRecognition {
-      onresult: ((e: unknown) => void) | null = null;
-      onend: (() => void) | null = null;
-      constructor() { (window as unknown as { __rec: unknown }).__rec = this; }
-      start() {}
-      stop() { setTimeout(() => this.onend?.(), 0); }
-      abort() { setTimeout(() => this.onend?.(), 0); }
-    }
-    (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = FakeRecognition;
-  });
   await page.goto('/');
 
-  // 4. first project: the UI always lets the builder choose (smoke-cli covers that), so the web preset is
-  // created through the API
-  const created = await page.request.post('/api/projects', { data: { name: 'demo', stack: 'web-react-express' } });
-  expect(created.status()).toBe(201);
-  await page.goto('/#demo');
+  // 4. first project
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('dialog', { name: 'New project' }).getByRole('textbox', { name: 'New project name' }).fill('demo');
+  await page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: 'Create', exact: true }).click();
   await expect(phase(page)).toContainText('Ready', { timeout: 6 * 60_000 }); // npm install + browser install
   expect(fs.existsSync(path.join(projectDir, '.git'))).toBe(true);
   expect(logTypes().slice(0, 2)).toEqual(['project_created', 'servers']);
 
-  await speak(page, 'A todo list where I can add items and they survive a restart');
-  await expect(page.getByRole('region', { name: 'Conversation' }).getByText('spoken')).toBeVisible();
-  expect(logEvents().find(e => e.type === 'utterance')?.channel).toBe('voice');
+  await say(page, 'A todo list where I can add items and they survive a restart');
 
   // 5. interview
   const questions = page.getByRole('form', { name: 'Builder questions' });
@@ -89,11 +58,7 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await expect(page.getByText('Showing POST /api/todos (C-0002)')).toBeVisible();
   await expect(apiLog.getByRole('group').first()).toContainText('201');
 
-  // restart and reload live in the cogwheel Settings menu, which closes after each action
-  const settings = page.locator('summary[aria-label="Settings"]');
-  await settings.click();
   await page.getByRole('button', { name: 'Restart API' }).click();
-  await settings.click();
   await expect(page.getByRole('button', { name: 'Restart API' })).toBeEnabled();
   await page.getByRole('button', { name: 'Reload prototype' }).click();
   await expect(frame(page).getByRole('list', { name: 'Todos' }).getByText('Buy milk')).toBeVisible();

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VoiceDrivenDevelopment</title>
+<title>TalkDrivenDevelopment</title>
 <meta name="description" content="Describe software in plain words, get a working prototype, check every claim the AI builder makes. Confirmed claims become refactor-tolerant tests.">
-<meta property="og:title" content="VoiceDrivenDevelopment">
+<meta property="og:title" content="TalkDrivenDevelopment">
 <meta property="og:description" content="Talk to it, it builds a prototype, you verify every claim, confirmed claims become tests.">
-<meta property="og:image" content="https://carlemil.github.io/VoiceDrivenDevelopment/assets/screenshot.png">
+<meta property="og:image" content="https://carlemil.github.io/TalkDrivenDevelopment/assets/screenshot.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6d4f'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -83,12 +83,12 @@
   <header class="top">
     <a class="brand" href="./">
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M9 16.5l4.5 4.5L23 11" stroke="white" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      VoiceDrivenDevelopment
+      TalkDrivenDevelopment
     </a>
     <nav>
       <a class="hide-sm" href="#how">How it works</a>
       <a class="hide-sm" href="#start">Get started</a>
-      <a href="https://github.com/carlemil/VoiceDrivenDevelopment">GitHub</a>
+      <a href="https://github.com/carlemil/TalkDrivenDevelopment">GitHub</a>
     </nav>
   </header>
 
@@ -97,10 +97,10 @@
     <p class="lead">Describe software in plain words and an AI builder turns it into a working prototype you can click on. Then it has to back up what it says: every claim it makes about what it built waits for you to check it, and every claim you confirm becomes a test that keeps guarding it.</p>
     <div class="cta">
       <a class="btn primary" href="#start">Get started</a>
-      <a class="btn" href="https://github.com/carlemil/VoiceDrivenDevelopment">View on GitHub</a>
+      <a class="btn" href="https://github.com/carlemil/TalkDrivenDevelopment">View on GitHub</a>
     </div>
     <figure class="shot" style="margin-left:0;margin-right:0">
-      <img src="assets/screenshot.png" width="1600" height="960" alt="The VoiceDrivenDevelopment UI: one line at the top saying what is happening with a step rail under it, the conversation on the left, a live notes web app (Python + Flask) in the middle, and its tested claims on the right.">
+      <img src="assets/screenshot.png" width="1600" height="960" alt="The TalkDrivenDevelopment UI: one bar at the top saying what is happening, the conversation on the left, step pills above the live todo-list prototype in the middle, and the tested claims, test results and decisions on the right.">
     </figure>
     <p class="caption">A real session: a todo list built from one sentence, refactored on request, with all six confirmed behaviours guarded by passing tests.</p>
   </div>
@@ -109,11 +109,11 @@
 <section>
   <div class="wrap">
     <h2>“Done, it saves your todos now.” Did it, though?</h2>
-    <p class="sub">AI builders are fast, and they always sound sure of themselves. VoiceDrivenDevelopment turns each “done” into a claim you check, and once you have confirmed it, a test keeps checking it after every later change.</p>
+    <p class="sub">AI builders are fast, and they always sound sure of themselves. TalkDrivenDevelopment turns each “done” into a claim you check, and once you have confirmed it, a test keeps checking it after every later change.</p>
     <div class="claim-demo" aria-label="Example claims after a build">
       <div class="claim"><span class="tag ok">Works</span><span class="id">C-0001</span><span class="txt">Typing a title in the “New todo” box and pressing Add shows it at the bottom of the list and clears the box.</span></div>
-      <div class="claim"><span class="tag bad">Fails</span><span class="id">C-0002</span><span class="txt">Adding a todo sends <code>POST /api/todos</code>, which returns the new todo with its id.</span>
-        <span class="note">Your comment: “the response has no id, so the new todo can’t be edited”. This is recorded as a rejection and goes straight into the next build.</span></div>
+      <div class="claim"><span class="tag bad">Fails</span><span class="id">C-0002</span><span class="txt">Adding a todo sends <code>POST /api/todos</code>, which returns 201 with the new todo.</span>
+        <span class="note">Your comment: “status was 200, not 201”. This is recorded as a rejection and goes straight into the next build.</span></div>
       <div class="claim"><span class="tag ok">Works</span><span class="id">C-0003</span><span class="txt">Added todos are still listed after the API restarts and the prototype reloads.</span></div>
       <div class="claim"><span class="tag skip">Skip</span><span class="id">C-0004</span><span class="txt">With no todos saved, the page shows “No todos yet.”</span>
         <span class="note">You can skip a claim if you give a reason.</span></div>
@@ -128,9 +128,9 @@
     <ol class="steps">
       <li><b>You say what you want.</b><span>Say what the software should do, not how: “A todo list where I can add items and they survive a restart.”</span></li>
       <li><b>The builder asks, if it must.</b><span>At most three questions, only about things that matter, such as the data model. Your answers become requirements. It records smaller choices as assumptions you can revoke.</span></li>
-      <li><b>It builds, and the host checks it.</b><span>In the web preset: a Vite + React frontend and an Express backend with real storage. The host runs the project's check commands, restarts the prototype and runs every existing test.</span></li>
+      <li><b>It builds, and the host checks it.</b><span>A Vite + React frontend and an Express backend with real storage. The host type-checks the code, restarts the prototype and runs every existing test.</span></li>
       <li><b>You check every claim.</b><span>Works, Fails with a comment, Skip with a reason, or Outdated by my messages when something you said since makes it moot. Backend claims come with an API log filter and a Restart API button, so you can check persistence yourself.</span></li>
-      <li><b>Confirmed claims become tests.</b><span>One test per claim, written from what the program shows rather than from its code, run against a separate copy of the prototype, then committed to git.</span></li>
+      <li><b>Confirmed claims become tests.</b><span>One Playwright test per claim, written from what is on screen, run against a separate copy of the prototype, then committed to git.</span></li>
     </ol>
   </div>
 </section>
@@ -150,37 +150,6 @@
   </div>
 </section>
 
-<section id="stacks">
-  <div class="wrap">
-    <h2>Not tied to one tech stack</h2>
-    <p class="sub">The host knows nothing about Vite, Express or Playwright. Everything stack-specific is data in one file per project, <code>stack.json</code>, so the same loop can drive a web app, a game or a command-line tool.</p>
-    <div class="grid">
-      <div class="card"><h3>Commands as data</h3><p>Which commands install, check, start and test the program, and how to tell it is ready. The host runs each one itself, without a shell, inside the project folder.</p></div>
-      <div class="card"><h3>Any test runner</h3><p>Results are read from Playwright JSON, JUnit XML or TAP, which nearly every test framework can write. Each test names its claim, so results map back to what you confirmed.</p></div>
-      <div class="card"><h3>Rules from the manifest</h3><p>Which files the builder may write in each step, and the stack's rules for tests that survive refactoring. The guard hook and the git check both enforce them.</p></div>
-      <div class="card"><h3>The web stack is a preset</h3><p>Vite + React, Express and Playwright now come from <code>presets/web-react-express</code>. Projects without a <code>stack.json</code> use it, so nothing changes for them.</p></div>
-      <div class="card"><h3>You approve the stack</h3><p>Choose “Let the builder choose” for a new project and the builder proposes a stack, such as a Godot game, a Rust program or a command-line tool. You see every command and required program, and nothing runs until you approve.</p></div>
-      <div class="card"><h3>Missing tools installed</h3><p>If a program the stack needs is missing, such as Godot, the host installs it after you approve, then checks it is really on PATH before going on.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="trial">
-  <div class="wrap">
-    <h2>First real run off the web: a Python desktop app</h2>
-    <p class="sub">The test request: “a small desktop window app in Python with tkinter: a counter with + and − buttons, tests headless”. The builder chose the stack itself, and the whole loop ran on it: setup, approval, build, your checks, tests, a refactor and a rebuild.</p>
-    <div class="grid">
-      <div class="card"><h3>The stack it proposed</h3><p>Plain Python and tkinter, nothing to install. The counter logic never imports tkinter; the window only draws it. Tests use <code>unittest</code> through a locked test driver, and a small runner reports TAP. The app opens in its own window.</p></div>
-      <div class="card"><h3>Checking caught a real bug</h3><p>The app’s output reached the host only when it exited, because Python buffers a pipe. That claim was marked Fails with a comment, and the next build fixed it. The setup prompt now asks every stack for unbuffered output.</p></div>
-      <div class="card"><h3>So did the trial itself</h3><p>The host’s full test run named no test files. Node’s runner finds them anyway, so the fake-builder tests passed, but this runner ran none. The host now names every test file.</p></div>
-      <div class="card"><h3>Refactor, tests untouched</h3><p>After a refactor all tests stayed green with no changes to them. One prompt fix came out of it: a pure refactor makes no new claims, since the existing tests already show nothing changed.</p></div>
-      <div class="card"><h3>Time and cost</h3><p>About 1.37 USD for the whole loop. Setup was the biggest part (0.70 USD, 86 s). Each build or test round after that took 23–42 s and 0.13–0.24 USD.</p></div>
-      <div class="card"><h3>Handles now protected</h3><p>New widget ids never reached the contract file: the guard rejected every change to it because the file was nested. Contracts may now grow at any depth, and the host checks that every handle a test uses is listed there. A real locator repair and a stack whose tools must be installed first are still untried.</p></div>
-    </div>
-    <p class="caption">Full notes: <a href="https://github.com/carlemil/VoiceDrivenDevelopment/blob/main/docs/HOST-NOTES.md">docs/HOST-NOTES.md</a>.</p>
-  </div>
-</section>
-
 <section>
   <div class="wrap">
     <h2>Never in the dark, never blocked</h2>
@@ -188,7 +157,7 @@
     <div class="grid">
       <div class="card"><h3>One bar that says what's happening</h3><p>The top bar names the current step, how long it has run and the latest thing the builder did, such as <em>Writing tests/locators/C-0001.ts</em>. When it is your turn, it says what to do.</p></div>
       <div class="card"><h3>Step pills</h3><p>You describe → Build → You check claims → Write tests → Run tests. Exactly one is lit: blue and pulsing while the builder works, amber when it waits for you, red if the step failed.</p></div>
-      <div class="card"><h3>Keep talking while it builds</h3><p>Type, or press the microphone and just say it. Add more and try the prototype at any time. Messages sent while a step runs are queued, listed in the bar, and built when the step finishes.</p></div>
+      <div class="card"><h3>Keep talking while it builds</h3><p>Type more and try the prototype at any time. Messages sent while a step runs are queued, listed in the bar, and built when the step finishes.</p></div>
       <div class="card"><h3>Arrange it your way</h3><p>Resize columns and panels, drag panels to any place in any column, fold what you don't need. The page remembers it, and Reset layout in the settings menu puts it back.</p></div>
       <div class="card"><h3>Changed your mind mid-check?</h3><p>Mark a claim <em>Outdated by my messages</em> when something you said since makes it moot. It gets no test, and the next build follows what you said instead.</p></div>
       <div class="card"><h3>Picks up its own updates</h3><p>With Auto-restart on, the host restarts itself when its code changes, as soon as no step is running. The page reconnects on its own, and nothing is lost.</p></div>
@@ -201,21 +170,21 @@
     <div>
       <h2>Get started</h2>
       <p class="sub" style="margin-bottom:20px">You need Windows 11, Node.js 22+, git, and <a href="https://claude.com/claude-code">Claude Code</a> installed and signed in. Builds run on your own subscription.</p>
-<pre>git clone https://github.com/carlemil/VoiceDrivenDevelopment.git
-cd VoiceDrivenDevelopment
+<pre>git clone https://github.com/carlemil/TalkDrivenDevelopment.git
+cd TalkDrivenDevelopment
 npm install
 npm run dev</pre>
       <p>Open <code>http://127.0.0.1:4801</code>, create a project and start talking. To try the whole flow first without using any Claude usage:</p>
 <pre>$env:TDD_FAKE_BUILDER='1'; npm run dev</pre>
-      <p><a class="btn" href="https://github.com/carlemil/VoiceDrivenDevelopment/blob/main/docs/USER-GUIDE.md">Read the user guide →</a></p>
+      <p><a class="btn" href="https://github.com/carlemil/TalkDrivenDevelopment/blob/main/docs/USER-GUIDE.md">Read the user guide →</a></p>
     </div>
     <div>
       <h2>What you get</h2>
       <p class="sub" style="margin-bottom:20px">Each project is a folder of its own, <code>.projects/&lt;name&gt;</code>, with its own git history.</p>
       <ul class="plain">
-        <li><b>stack.json</b>: how the project is installed, checked, run and tested (the web preset when absent)</li>
-        <li><b>app/web</b>, <b>app/api</b>: in the web preset, a Vite + React frontend and an Express backend with JSON-file storage</li>
-        <li><b>tests/</b>: one test per confirmed claim</li>
+        <li><b>app/web</b>: Vite + React + TypeScript frontend</li>
+        <li><b>app/api</b>: Express + TypeScript backend with JSON-file storage</li>
+        <li><b>tests/</b>: one Playwright test per confirmed claim</li>
         <li><b>tdd/log.jsonl</b>: the full, append-only record</li>
         <li><b>tdd/DECISIONS.md</b>: requirements, assumptions, rejections and confirmed behaviours</li>
         <li><b>git log</b>: one commit per build, test batch and repair</li>
@@ -227,8 +196,8 @@ npm run dev</pre>
 
 <footer>
   <div class="wrap">
-    An early, working prototype for personal, local use. Type or speak your requests; voice uses the browser's speech recognition. Everything binds to 127.0.0.1. ·
-    <a href="https://github.com/carlemil/VoiceDrivenDevelopment">Source on GitHub</a>
+    An early, working prototype for personal, local use. Text input for now; voice input is planned. Everything binds to 127.0.0.1. ·
+    <a href="https://github.com/carlemil/TalkDrivenDevelopment">Source on GitHub</a>
   </div>
 </footer>
 </body>

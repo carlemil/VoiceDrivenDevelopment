@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import {
-  BuildOutputSchema, SetupOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
+  BuildOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
   type ApiLogEntry, type Claim, type Mode,
 } from '@tdd/shared';
 
 /** JSON schemas for --json-schema, generated from the zod schemas so the two can never drift. */
 const zodByMode = {
-  'setup': SetupOutputSchema,
   'build': BuildOutputSchema,
   'test-author': TestAuthorOutputSchema,
   'test-repair': TestRepairOutputSchema,
@@ -14,8 +13,7 @@ const zodByMode = {
 } as const;
 
 export function schemaFor(mode: Mode): object {
-  // The setup answer is a manifest: fields with defaults may be left out, so describe its input shape.
-  const s = z.toJSONSchema(zodByMode[mode], { target: 'draft-7', ...(mode === 'setup' ? { io: 'input' as const } : {}) }) as Record<string, unknown>;
+  const s = z.toJSONSchema(zodByMode[mode], { target: 'draft-7' }) as Record<string, unknown>;
   delete s.$schema;
   return s;
 }
@@ -65,9 +63,9 @@ export function interviewAnswersPrompt(answers: { question: string; answer: stri
   ].join('\n');
 }
 
-export function compileFixPrompt(errors: string, checkName = 'the TypeScript compiler'): string {
+export function compileFixPrompt(errors: string): string {
   return [
-    `The host ran ${checkName} and it reported errors. Fix them without changing behaviour,`,
+    'The host ran the TypeScript compiler and it reported errors. Fix them without changing behaviour,',
     'then return the structured answer again (same claims, same tmpIds, with any extra changed files).',
     '',
     '```',
@@ -145,71 +143,6 @@ export function testRepairPrompt(i: TestRepairInput): string {
     block('ARIA snapshot of the running prototype now', '```yaml\n' + i.ariaSnapshot + '\n```'),
     'If the behaviour the claim describes still exists and only names or structure moved, update the locators.',
     'If the behaviour changed or the element is gone, change nothing and return cannotRepair.',
-  ].join('\n');
-}
-
-export interface SetupPromptInput {
-  project: string;
-  messages: string[];
-  /** Set for an imported project: where its existing code came from. */
-  importedFrom?: string;
-}
-
-export function setupPrompt(i: SetupPromptInput): string {
-  if (i.importedFrom) {
-    return [
-      `# Imported project ${i.project}: describe the stack it already uses`,
-      '',
-      `The code in this folder was imported from ${i.importedFrom}. It is the user's existing program; keep it.`,
-      '',
-      block('What the user said', i.messages.map(s => `- ${s.replace(/\n/g, '\n  ')}`).join('\n')),
-      block('Task', [
-        'Read the project first (its README, build files and source layout). Work out the stack it already uses:',
-        'the language, how its dependencies are installed, how it is checked or compiled, how it starts and what the user',
-        'sees. Propose a manifest for exactly that stack; do not switch to another one unless the user asks.',
-        '',
-        '- Do not rewrite, move or restyle the existing program. Add only what the host needs: the contract file, a test',
-        '  harness in a folder of its own, a minimal test hook in the program if nothing else can reach it, and one',
-        '  trivial passing test.',
-        '- `paths.app` must cover the existing source so later builds can change it.',
-        '- Put the host\'s tests in a folder of their own, and keep the project\'s existing tests out of `test.files` and',
-        '  `paths.tests`: they do not start with a [C-xxxx] claim id. Leave them where they are.',
-        '- `install.steps` install what the project already declares (its package.json, requirements.txt, Cargo.toml …).',
-        '- If there is a stack.imported.json, it is a manifest from an earlier host: use it as a hint only.',
-        '',
-        'Then return the structured answer with the manifest. Do not build new features yet: after the user approves',
-        'the stack, the next run does what they asked for.',
-      ].join('\n')),
-    ].join('\n');
-  }
-  return [
-    `# New project ${i.project}: choose the stack`,
-    '',
-    block('What the user said', i.messages.map(s => `- ${s.replace(/\n/g, '\n  ')}`).join('\n')),
-    block('Task', [
-      'Choose the tech stack, write the skeleton, the test harness and one trivial passing test,',
-      'then return the structured answer with the stack manifest. Do not build the features yet:',
-      'after the user approves the stack, the next run builds what they asked for.',
-    ].join('\n')),
-  ].join('\n');
-}
-
-export function manifestProblemsPrompt(problems: string[]): string {
-  return [
-    'The host checked your stack manifest and found problems. Fix them (and any files they concern),',
-    'then return the whole structured answer again.',
-    '',
-    ...problems.map(p => `- ${p}`),
-  ].join('\n');
-}
-
-export function stackRejectedPrompt(comment: string): string {
-  return [
-    'The user rejected the proposed stack:',
-    '',
-    `> ${comment.replace(/\n/g, '\n> ')}`,
-    '',
-    'Change the stack, the files and the manifest accordingly, then return the whole structured answer again.',
   ].join('\n');
 }
 
