@@ -24,8 +24,8 @@ export function registerPipelineRoutes(app: FastifyInstance) {
     if (!claimId || !verdict || !VerdictKindSchema.options.includes(verdict)) {
       return reply.code(400).send({ error: `claimId and verdict (${VerdictKindSchema.options.join('|')}) are required` });
     }
-    orch(req.params.name).verify(claimId, verdict, comment);
-    return { ok: true };
+    // The verdict can change: Works on a claim whose API log check fails comes back as fails, with why.
+    return { ok: true, ...orch(req.params.name).verify(claimId, verdict, comment) };
   });
 
   app.post<P>('/api/projects/:name/tests/run', async (req) => {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { Claim, ProjectState, VerdictKind } from '@tdd/shared';
+import { describeApiCheck, expectedStatus, isApiLogStep, type Claim, type ProjectState, type VerdictKind } from '@tdd/shared';
 import { post } from '../api.ts';
 import { CollapsiblePanel } from '../layout/Collapsible.tsx';
 
@@ -18,7 +18,7 @@ const STATUS_LABEL: Record<Claim['status'], string> = {
 
 const EVIDENCE_LABEL: Record<Claim['evidence'], string> = {
   'ui': 'Check in the prototype',
-  'api-log': 'Check in the API log',
+  'api-log': 'API checked for you',
   'persisted': 'Survives an API restart',
 };
 
@@ -79,8 +79,13 @@ function ClaimCard({ project, claim, all, onShowApi }: { project: string; claim:
       </div>
       <p className="claim-text">{claim.text}</p>
       <ol className="steps">
-        {claim.verifyHow.map((s, i) => <li key={i}>{s}</li>)}
+        {(claim.apiLogFilter ? claim.verifyHow.filter(s => !isApiLogStep(s)) : claim.verifyHow).map((s, i) => <li key={i}>{s}</li>)}
       </ol>
+      {claim.apiLogFilter && !decided && (
+        <p className="api-check" role="note">
+          When you press Works, the host checks the API log for <code>{describeApiCheck(claim.apiLogFilter, expectedStatus(claim))}</code> and marks the claim failed if it is not there.
+        </p>
+      )}
       {claim.supersedes.length > 0 && <Replaces claim={claim} all={all} />}
       {claim.apiLogFilter && (
         <button type="button" className="link" onClick={() => onShowApi(claim)}>Show in API log {claim.id}</button>

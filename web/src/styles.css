@@ -188,6 +188,8 @@ a { color: var(--accent); }
 .claim-head { display: flex; gap: 8px; align-items: center; }
 .claim-text { margin: 6px 0; font-weight: 500; }
 .steps { margin: 0 0 6px; padding-left: 20px; color: var(--muted); }
+.steps:empty { display: none; }
+.api-check { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .verdicts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .verdict-form { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .supersedes { background: var(--warn-bg); padding: 8px 10px 4px; border-radius: 6px; font-size: 13px; }

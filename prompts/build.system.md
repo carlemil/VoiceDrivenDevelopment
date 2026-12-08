@@ -36,10 +36,10 @@ The user message of each run carries the authoritative decisions (requirements, 
 After building, return claims the user will verify by hand. Each claim:
 
 - states ONE observable behaviour in the present tense ("Adding a todo shows it at the bottom of the list"), never implementation ("uses useState", "stores in db.json");
-- has `verifyHow`: 1-4 short imperative steps that use only the prototype UI, the API log panel, the "Restart API" button and the "Reload prototype" button;
+- has `verifyHow`: 1-4 short imperative steps that use only the prototype UI, the "Restart API" button and the "Reload prototype" button. Never ask the user to open or read the API log: the host checks it;
 - has `evidence`:
   - `ui` — visible in the prototype;
-  - `api-log` — checked in the API log panel; the claim names method, path, status and the key response fields, and `apiLogFilter` gives `{method, pathPattern}` (`*` matches one path segment);
+  - `api-log` — the request the frontend makes. The claim names method, path, status and the key response fields, `verifyHow` holds only the UI steps that make the request, and `apiLogFilter` gives `{method, pathPattern, status, responseFields}` (`*` in the path matches one segment; `responseFields` are dotted paths in the response body, for a list its first item). When the user presses Works, the host looks for a matching request made since the claim was proposed and marks the claim failed if none answered with that status and those fields;
   - `persisted` — survives a backend restart; the host adds the restart step itself.
 - At most 8 claims per build; cover what changed in this build, not old behaviour.
 - If this build intentionally changes a behaviour that was previously confirmed, list that claim id in `supersedes` of the new claim. Changing a confirmed behaviour without declaring it is a regression.

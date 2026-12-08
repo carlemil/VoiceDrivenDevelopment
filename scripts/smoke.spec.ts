@@ -27,7 +27,7 @@ async function speak(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
-function logEvents(): { type: string; channel?: string }[] {
+function logEvents(): { type: string; channel?: string; claimId?: string; actor?: string }[] {
   return fs.readFileSync(path.join(projectDir, 'tdd', 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
 }
 
@@ -97,9 +97,12 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await page.getByRole('button', { name: 'Reload prototype' }).click();
   await expect(frame(page).getByRole('list', { name: 'Todos' }).getByText('Buy milk')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Mark fails C-0002' }).click();
-  await page.getByRole('textbox', { name: 'Comment for C-0002' }).fill('status was 200, not 201');
-  await page.getByRole('button', { name: 'Submit verdict C-0002' }).click();
+  // C-0002 asks the API log for createdAt, which the scripted API leaves out: Works comes back as fails, with why.
+  const c2 = claims.getByRole('listitem', { name: 'Claim C-0002' });
+  await expect(c2.getByRole('note')).toContainText('POST /api/todos → 201, with id, text, createdAt');
+  await expect(c2.getByText('Open the API log', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mark works C-0002' }).click();
+  await expect(page.getByRole('list', { name: 'Checked claims' }).getByText('the response has no createdAt')).toBeVisible();
   await page.getByRole('button', { name: 'Mark works C-0001' }).click();
   await page.getByRole('button', { name: 'Mark works C-0003' }).click();
 
@@ -110,7 +113,8 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await expect(results.getByText('passed')).toHaveCount(2);
   await expect(decisions.getByText(/Rejected C-0002/)).toBeVisible();
   const decisionsMd = fs.readFileSync(path.join(projectDir, 'tdd', 'DECISIONS.md'), 'utf8');
-  expect(decisionsMd).toContain('status was 200, not 201');
+  expect(decisionsMd).toContain('API log check: POST /api/todos answered 201 but the response has no createdAt');
+  expect(logEvents().find(e => e.type === 'verification' && e.claimId === 'C-0002')?.actor).toBe('host');
   expect(fs.readFileSync(path.join(projectDir, 'tests', 'e2e', 'C-0003.spec.ts'), 'utf8')).toContain('api.restart()');
   const testsCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: projectDir, encoding: 'utf8' }).trim();
 

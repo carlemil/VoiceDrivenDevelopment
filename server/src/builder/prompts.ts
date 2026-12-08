@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BuildOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
-  type ApiLogEntry, type Claim, type Mode,
+  describeApiCheck, expectedStatus, type ApiLogEntry, type Claim, type Mode,
 } from '@tdd/shared';
 
 /** JSON schemas for --json-schema, generated from the zod schemas so the two can never drift. */
@@ -96,7 +96,7 @@ export function testAuthorPrompt(i: TestAuthorInput): string {
       ...c.verifyHow.map((s, n) => `${n + 1}. ${s}`),
     ];
     if (c.verdict?.comment) lines.push('', `User comment: "${c.verdict.comment}"`);
-    if (c.apiLogFilter) lines.push('', `API filter: ${c.apiLogFilter.method} ${c.apiLogFilter.pathPattern}`);
+    if (c.apiLogFilter) lines.push('', `API check (passed in the live API log): ${describeApiCheck(c.apiLogFilter, expectedStatus(c))}`);
     const log = i.apiLog[c.id];
     if (log?.length) {
       lines.push('', 'API calls observed while the user verified it:', '```json',

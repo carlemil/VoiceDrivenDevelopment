@@ -82,7 +82,7 @@ After you choose, the card stays where it is for a moment showing its new state,
 
 Some claims are about the hidden backend:
 
-- *Check in the API log* claims name a request, for example `POST /api/todos → 201`. Press **Show in API log** on the claim to filter the API log to that request, then open the entry to see the request and response bodies.
+- *API checked for you* claims name a request, for example `POST /api/todos → 201, with id, text`. Do the steps in the prototype and press **Works**: the host then looks in the API log for that request, made since the claim appeared, with that status and those response fields. If it finds none, the claim is marked failed with a comment saying why, and the builder fixes it in the next build. **Show in API log** filters the API log to that request if you want to look yourself.
 - *Survives an API restart* claims end with a step to press **Restart API** and then **Reload prototype**. Restart API really stops and starts the backend process, so the data must come from storage, not from memory.
 
 You cannot get a new build until every claim has a verdict. You can still type: your message is queued (the top bar shows it as queued) and is built as soon as the last claim is checked.

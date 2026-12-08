@@ -18,6 +18,7 @@ import {
 } from '../builder/prompts.ts';
 import { ariaSnapshot, runPlaywright, specFiles, withTestInstance } from './tests.ts';
 import { lintClaimTests } from './lint.ts';
+import { checkApiLog } from './apiCheck.ts';
 
 const runner: BuilderRunner = config.fakeBuilder ? new FakeRunner() : new ClaudeRunner();
 
@@ -93,7 +94,18 @@ export class Orchestrator {
     if (claim.status !== 'proposed') throw new HttpError(409, `${claimId} is already ${claim.status}`);
     if (verdict === 'fails' && !comment?.trim()) throw new HttpError(400, 'say what went wrong when a claim fails');
     if (verdict === 'skipped' && !comment?.trim()) throw new HttpError(400, 'give a reason for skipping');
-    const ev = this.p.append({ type: 'verification', claimId, verdict: { verdict, comment: comment?.trim() || undefined, ts: new Date().toISOString() } }, 'user');
+    // The user checks what the prototype shows; the host checks the API log itself.
+    let actor: 'user' | 'host' = 'user';
+    if (verdict === 'works' && claim.apiLogFilter) {
+      const proposed = this.p.log.all().findLast(e => e.type === 'claim' && e.claim.id === claimId)?.ts;
+      const why = checkApiLog(claim, this.p.apiLog.matching(claim.apiLogFilter, proposed));
+      if (why) {
+        verdict = 'fails';
+        comment = `API log check: ${why}.`;
+        actor = 'host';
+      }
+    }
+    const ev = this.p.append({ type: 'verification', claimId, verdict: { verdict, comment: comment?.trim() || undefined, ts: new Date().toISOString() } }, actor);
     if (verdict === 'works') {
       this.status(claimId, 'confirmed');
       for (const old of claim.supersedes) this.retire(old, claim, ev.seq);
@@ -111,6 +123,7 @@ export class Orchestrator {
       for (const old of claim.supersedes) this.restore(old, `replacement ${claimId} was skipped`);
     }
     this.kick();
+    return { verdict, comment };
   }
 
   revokeDecision(id: string) {

@@ -10,10 +10,10 @@
     },
     {
       "tmpId": "t2",
-      "text": "Adding a todo sends POST /api/todos and the API answers 201 with the new todo's id and text.",
-      "verifyHow": ["Add a todo", "Open the API log panel", "Find POST /api/todos and check status 201 with id and text in the response"],
+      "text": "Adding a todo sends POST /api/todos and the API answers 201 with the new todo's id, text and createdAt.",
+      "verifyHow": ["Add a todo"],
       "evidence": "api-log",
-      "apiLogFilter": { "method": "POST", "pathPattern": "/api/todos" }
+      "apiLogFilter": { "method": "POST", "pathPattern": "/api/todos", "status": 201, "responseFields": ["id", "text", "createdAt"] }
     },
     {
       "tmpId": "t3",
