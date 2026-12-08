@@ -42,7 +42,12 @@ function useHashProject(): [string | undefined, (p: string) => void] {
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
-  return [p, (name: string) => { location.hash = encodeURIComponent(name); }];
+  return [p, showProject];
+}
+
+/** Switches project by replacing the address, not adding to history, so the browser's Back never jumps to another project. */
+function showProject(name: string) {
+  location.replace(name ? `#${encodeURIComponent(name)}` : '#');
 }
 
 /** The New project dialog. `openRef` receives the function that opens it (the menu and the welcome screen call it). */
@@ -104,7 +109,7 @@ export default function App() {
     if (!confirm(`Delete ${project}?\n\nIts folder moves to .projects/.deleted, so you can move it back if you change your mind.`)) return;
     try {
       await post(`/api/projects/${encodeURIComponent(project)}/delete`);
-      location.hash = '';
+      showProject('');
     } catch (err) {
       alert(`Could not delete ${project}: ${err instanceof Error ? err.message : String(err)}`);
     }
