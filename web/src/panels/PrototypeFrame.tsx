@@ -5,15 +5,18 @@ import { post } from '../api.ts';
 /** Where the prototype runs and how to restart its API; shared by the prototype panel and the Settings menu. */
 export interface PrototypeControls {
   url?: string;
+  /** The same prototype at this computer's network address, for a phone or another computer on the Wi-Fi. */
+  lanUrl?: string;
   /** What is happening ("Restarting the API…") or what failed; empty when nothing is. */
   busy: string;
   restartApi: () => Promise<void>;
 }
 
-export function usePrototypeControls(state: ProjectState | undefined): PrototypeControls {
+export function usePrototypeControls(state: ProjectState | undefined, lanAddress?: string): PrototypeControls {
   const [busy, setBusy] = useState('');
   const port = state?.ports?.web;
   const url = port ? `http://127.0.0.1:${port}/` : undefined;
+  const lanUrl = port && lanAddress ? `http://${lanAddress}:${port}/` : undefined;
   async function restartApi() {
     if (!state) return;
     setBusy('Restarting the API…');
@@ -25,7 +28,7 @@ export function usePrototypeControls(state: ProjectState | undefined): Prototype
     }
     setBusy('');
   }
-  return { url, busy, restartApi };
+  return { url, lanUrl, busy, restartApi };
 }
 
 /** The Settings menu's prototype actions: reload, restart the API and open in its own tab. */
@@ -40,14 +43,21 @@ export function prototypeMenuItems(c: PrototypeControls, onReload: () => void) {
 }
 
 export function PrototypeFrame({ state, reloadToken, controls }: { state: ProjectState; reloadToken: number; controls: PrototypeControls }) {
-  const { url, busy } = controls;
+  const { url, lanUrl, busy } = controls;
   return (
     <section className="panel prototype" aria-label="Prototype panel">
       {/* Three columns, so the title stays centred; the busy note sits on the right.
-          Reload, restart and open-in-a-tab are in the Settings menu. */}
+          Reload and restart are in the Settings menu. */}
       <div className="toolbar prototype-toolbar">
         <div className="toolbar-side" />
-        <h2 className="prototype-title">Prototype<span className="title-sep" aria-hidden="true"> · </span><span className="title-project">{state.name}</span></h2>
+        <div className="prototype-title">
+          <h2>{state.name}</h2>
+          {url && <a className="open-tab" href={url} target="_blank" rel="noreferrer" title={url}>Open in new tab<span aria-hidden="true"> ↗</span></a>}
+          {lanUrl && (
+            <a className="open-tab" href={lanUrl} target="_blank" rel="noreferrer"
+              title="Open this address on a phone or computer on the same Wi-Fi">On your network: {lanUrl.replace(/^http:\/\/|\/$/g, '')}</a>
+          )}
+        </div>
         <div className="toolbar-side toolbar-end">{busy && <span className="hint" role="status">{busy}</span>}</div>
       </div>
       {url

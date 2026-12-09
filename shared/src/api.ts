@@ -87,6 +87,8 @@ export interface HostStatus {
   changedFiles: string[];
   /** Projects in the middle of a step; a restart waits for them. */
   busyProjects: string[];
+  /** This computer's address on the local network when live prototypes listen there ("192.168.1.23"). */
+  lanAddress?: string;
 }
 
 /** Phases in which the host is doing work (as opposed to waiting for the user or idle). */

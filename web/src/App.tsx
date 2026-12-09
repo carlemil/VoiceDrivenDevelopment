@@ -100,7 +100,7 @@ export default function App() {
   const cols = useColumns();
   const panels = usePanelLayout(DEFAULT_LAYOUT);
   const openNewProject = useRef<(() => void) | null>(null);
-  const proto = usePrototypeControls(s);
+  const proto = usePrototypeControls(s, host.host?.lanAddress);
 
   useEffect(() => setApiFilter(undefined), [project]);
 

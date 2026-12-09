@@ -4,6 +4,7 @@
 // middle of a step. scripts/dev.mjs starts it again; the UI reconnects and reloads its state.
 // Restarting is safe between steps because the project log is the source of truth.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { BUSY_PHASES, type HostStatus } from '@tdd/shared';
 import { config } from './config.ts';
@@ -47,7 +48,22 @@ export function hostStatus(): HostStatus {
     pendingRestart: changed.size > 0 || restartRequested,
     changedFiles: [...changed].sort(),
     busyProjects: busy(),
+    lanAddress: config.lan ? lanAddress() : undefined,
   };
+}
+
+/** The address other devices on the Wi-Fi or LAN reach this computer at: a private IPv4 on a real adapter. */
+function lanAddress(): string | undefined {
+  const virtual = /vEthernet|WSL|VirtualBox|VMware|Hyper-V|Loopback|Bluetooth|Tailscale|ZeroTier|docker|vpn/i;
+  const found: string[] = [];
+  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+    if (virtual.test(name)) continue;
+    for (const a of addrs ?? []) {
+      if (a.family === 'IPv4' && !a.internal && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) found.push(a.address);
+    }
+  }
+  // home routers usually hand out 192.168.x.x; prefer those over 10.x and 172.x
+  return found.sort((a, b) => Number(b.startsWith('192.168.')) - Number(a.startsWith('192.168.')))[0];
 }
 
 function broadcast(force = false) {

@@ -205,6 +205,7 @@ export class Project {
     this.live = new PrototypeInstance({
       projectDir: this.dir,
       kind: 'live',
+      lan: config.lan,
       web: ports.web,
       api: ports.api,
       startTimeoutMs: config.timeouts.serverStartMs,

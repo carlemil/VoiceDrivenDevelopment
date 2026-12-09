@@ -18,7 +18,7 @@ claude --version
 
 The first build checks that headless Claude Code works with your login; `npm run spike` (below) checks it up front.
 
-This is for personal, local use only. Everything binds to 127.0.0.1 and nothing is exposed to your network.
+This is for personal use only. The host and every prototype's API bind to 127.0.0.1. The live prototype's web page also listens on your local network, so a phone on the same Wi-Fi can open it. Anyone on that network can then use the prototype and its data, so start the host with `TDD_LAN=0` on a network you don't trust, such as café Wi-Fi.
 
 ## 3. Install and start
 
@@ -116,7 +116,7 @@ If the builder changes a confirmed behaviour without declaring it, the old test 
 
 ## 10. Several projects, and the prototype in its own tab
 
-Pick a project in the **Project** list in the cogwheel **Settings** menu; each project keeps its own prototype running on its own ports (four ports per project, taken from 4900-4999). **Open in tab** opens the prototype at its own address, for example `http://127.0.0.1:4900/`, which is handy for browser dev tools or a bigger window.
+Pick a project in the **Project** list in the cogwheel **Settings** menu; each project keeps its own prototype running on its own ports (four ports per project, taken from 4900-4999). **Open in new tab**, next to the project name above the prototype, opens it at its own address, for example `http://127.0.0.1:4900/`, which is handy for browser dev tools or a bigger window. **On your network** beside it gives the address for a phone or another computer on the same Wi-Fi, for example `192.168.1.115:4900`.
 
 ## 11. Troubleshooting
 

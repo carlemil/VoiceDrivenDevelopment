@@ -36,6 +36,9 @@ export const config = {
   portBase: num(process.env.TDD_PORT_BASE, 4900),
   portSpan: num(process.env.TDD_PORT_SPAN, 100),
 
+  /** The live prototype listens on the local network too, so a phone on the same Wi-Fi can open it. TDD_LAN=0 keeps it on this computer. */
+  lan: process.env.TDD_LAN !== '0',
+
   fakeBuilder: process.env.TDD_FAKE_BUILDER === '1',
   fakeScenario: process.env.TDD_FAKE_SCENARIO ?? 'todo',
   claudeBin: resolveClaude(),

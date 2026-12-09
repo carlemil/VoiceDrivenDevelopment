@@ -11,6 +11,8 @@ export interface InstanceOptions {
   api: number;
   /** Respawn the API whenever it exits on its own (test instance: /__tdd/exit restarts it). */
   respawnApi?: boolean;
+  /** Let the web server listen on every network interface, not only 127.0.0.1. The API stays local; Vite forwards /api to it. */
+  lan?: boolean;
   onLine?: (proc: 'web' | 'api', line: string) => void;
   startTimeoutMs?: number;
 }
@@ -118,7 +120,9 @@ export class PrototypeInstance {
     this.stopping = false;
     const child = spawn(process.execPath, [this.bin('vite/bin/vite.js'), '--config', 'app/web/vite.config.ts', '--clearScreen', 'false',
       // the live and the test instance are two dev servers for the same folder; Vite 8 locks against that by default
-      '--bypass-lock'], {
+      '--bypass-lock',
+      // overrides server.host in the project's (host-owned) vite.config.ts
+      ...(this.opts.lan ? ['--host', '0.0.0.0'] : [])], {
       cwd: this.opts.projectDir,
       env: this.env({ TDD_WEB_PORT: String(this.opts.web), TDD_API_PORT: String(this.opts.api) }),
       windowsHide: true,

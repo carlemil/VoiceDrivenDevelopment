@@ -92,7 +92,7 @@ The [user guide](docs/USER-GUIDE.md) explains every panel and button, how to che
 - After each run a **git check** undoes any change outside those rules.
 - Tests run against a **separate copy** of the prototype, so the data you are checking in the browser is never wiped.
 
-This is confinement, not a sandbox. The prototype's code runs as you on your own machine, and everything binds to `127.0.0.1`.
+This is confinement, not a sandbox. The prototype's code runs as you on your own machine. The host and the prototype APIs bind to `127.0.0.1`. The live prototype's web page also listens on your local network so you can open it on your phone; start with `TDD_LAN=0` to keep it on this computer.
 
 ## Cost
 
