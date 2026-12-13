@@ -219,6 +219,30 @@ function RewriteButton({ project, ids, label }: { project: string; ids: string[]
   );
 }
 
+const needsAttention = (c: Claim) => c.status === 'test_failed_at_authoring' || c.status === 'broken' || c.status === 'regressed';
+
+function HistoryItem({ claim: c, state }: { claim: Claim; state: ProjectState }) {
+  const l = label(c, state);
+  return (
+    <li className={`status-${c.status}`} data-flip={c.id}>
+      <span className={`badge status-${c.status}${l.working ? ' badge-working' : ''}`}>{l.text}</span>{' '}
+      <strong>{c.id}</strong> {c.text}
+      {c.verdict?.comment && <div className="comment">“{c.verdict.comment}”</div>}
+      {c.status === 'test_failed_at_authoring' && (
+        <div className="comment">
+          {c.statusReason ? `${c.statusReason.replace(/\.+$/, '')}. ` : ''}
+          <RewriteButton key={c.statusReason ?? ''} project={state.name} ids={[c.id]} label={`Write test again ${c.id}`} />
+        </div>
+      )}
+      {(c.status === 'regressed' || c.status === 'broken') && (
+        <div className="comment">
+          {c.statusReason ? `${c.statusReason.replace(/\.+$/, '')}. ` : ''}It goes back to tested once its test passes in a test run.
+        </div>
+      )}
+    </li>
+  );
+}
+
 export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (c: Claim) => void }) {
   const claims = Object.values(state.claims).sort((a, b) => a.id.localeCompare(b.id));
   const leaving = useLeaving(state.claims, state.name);
@@ -240,8 +264,9 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
     setHistoryOpen(next);
     try { localStorage.setItem('tdd.claims.historyOpen', next ? '1' : '0'); } catch { /* storage unavailable */ }
   };
-  // Folded claims that still want something from the user are counted in the summary, so they are not missed.
-  const needsAttention = done.filter(c => c.status === 'test_failed_at_authoring' || c.status === 'broken' || c.status === 'regressed').length;
+  // Claims that still want something from the user stay in sight above the fold.
+  const attention = done.filter(needsAttention);
+  const handled = done.filter(c => !needsAttention(c));
   return (
     <CollapsiblePanel id="claims" title="Claims" className="claims" panelRef={root} openOn={toCheck > 0 && open.map(c => c.id).join(' ')}
       badge={toCheck > 0 && <span className="count">{toCheck} to check</span>}>
@@ -266,27 +291,19 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
           <RewriteButton key={unwritten.join(' ')} project={state.name} ids={unwritten} label={`Write all ${unwritten.length} again`} />
         </p>
       )}
-      {done.length > 0 && (
+      {attention.length > 0 && (
+        <ul className="claim-history attention" aria-label="Claims that need attention">
+          {attention.map(c => <HistoryItem key={c.id} claim={c} state={state} />)}
+        </ul>
+      )}
+      {handled.length > 0 && (
         <details className="history" open={historyOpen} onToggle={e => toggleHistory(e.currentTarget.open)}>
         <summary>
-          Handled claims <span className="count">{done.length}</span>
-          {needsAttention > 0 && <span className="badge status-broken">{needsAttention} need{needsAttention === 1 ? 's' : ''} attention</span>}
+          Handled claims <span className="count">{handled.length}</span>
           <span className="chevron" aria-hidden="true" />
         </summary>
         <ul className="claim-history" aria-label="Checked claims">
-          {done.map(c => (
-            <li key={c.id} className={`status-${c.status}`} data-flip={c.id}>
-              {(() => { const l = label(c, state); return <span className={`badge status-${c.status}${l.working ? ' badge-working' : ''}`}>{l.text}</span>; })()}{' '}
-              <strong>{c.id}</strong> {c.text}
-              {c.verdict?.comment && <div className="comment">“{c.verdict.comment}”</div>}
-              {c.status === 'test_failed_at_authoring' && (
-                <div className="comment">
-                  {c.statusReason ? `${c.statusReason}. ` : ''}
-                  <RewriteButton key={c.statusReason ?? ''} project={state.name} ids={[c.id]} label={`Write test again ${c.id}`} />
-                </div>
-              )}
-            </li>
-          ))}
+          {handled.map(c => <HistoryItem key={c.id} claim={c} state={state} />)}
         </ul>
         </details>
       )}

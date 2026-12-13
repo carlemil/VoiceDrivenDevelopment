@@ -499,6 +499,12 @@ export class Orchestrator {
         if (c.statusReason !== reason) this.status(c.id, 'test_failed_at_authoring', reason);
       }
     }
+    // A regressed or broken claim whose tests all pass again (the builder restored it) is tested again.
+    for (const c of Object.values(this.p.state().claims)) {
+      if ((c.status !== 'regressed' && c.status !== 'broken') || !c.testFiles.length) continue;
+      const mine = results.filter(r => r.claimId === c.id);
+      if (mine.length && mine.every(r => r.status === 'passed')) this.status(c.id, 'tested', 'its test passes again');
+    }
   }
 
   /**
