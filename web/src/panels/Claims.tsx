@@ -234,6 +234,14 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
     setGateOpen(next);
     try { localStorage.setItem('tdd.claims.gateOpen', next ? '1' : '0'); } catch { /* storage unavailable */ }
   };
+  // Claims handled in earlier rounds stay folded away unless the user opens them; the choice is kept in this browser.
+  const [historyOpen, setHistoryOpen] = useState(() => { try { return localStorage.getItem('tdd.claims.historyOpen') === '1'; } catch { return false; } });
+  const toggleHistory = (next: boolean) => {
+    setHistoryOpen(next);
+    try { localStorage.setItem('tdd.claims.historyOpen', next ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
+  // Folded claims that still want something from the user are counted in the summary, so they are not missed.
+  const needsAttention = done.filter(c => c.status === 'test_failed_at_authoring' || c.status === 'broken' || c.status === 'regressed').length;
   return (
     <CollapsiblePanel id="claims" title="Claims" className="claims" panelRef={root} openOn={toCheck > 0 && open.map(c => c.id).join(' ')}
       badge={toCheck > 0 && <span className="count">{toCheck} to check</span>}>
@@ -259,6 +267,12 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
         </p>
       )}
       {done.length > 0 && (
+        <details className="history" open={historyOpen} onToggle={e => toggleHistory(e.currentTarget.open)}>
+        <summary>
+          Handled claims <span className="count">{done.length}</span>
+          {needsAttention > 0 && <span className="badge status-broken">{needsAttention} need{needsAttention === 1 ? 's' : ''} attention</span>}
+          <span className="chevron" aria-hidden="true" />
+        </summary>
         <ul className="claim-history" aria-label="Checked claims">
           {done.map(c => (
             <li key={c.id} className={`status-${c.status}`} data-flip={c.id}>
@@ -274,6 +288,7 @@ export function Claims({ state, onShowApi }: { state: ProjectState; onShowApi: (
             </li>
           ))}
         </ul>
+        </details>
       )}
     </CollapsiblePanel>
   );

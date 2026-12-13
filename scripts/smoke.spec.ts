@@ -102,6 +102,11 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   await expect(c2.getByRole('note')).toContainText('POST /api/todos → 201, with id, text, createdAt');
   await expect(c2.getByText('Open the API log', { exact: false })).toHaveCount(0);
   await page.getByRole('button', { name: 'Mark works C-0002' }).click();
+  // handled claims are folded away by default; opening them is remembered in this browser
+  const handled = page.locator('details.history > summary');
+  await expect(handled).toContainText('Handled claims');
+  await expect(page.getByRole('list', { name: 'Checked claims' })).toBeHidden();
+  await handled.click();
   await expect(page.getByRole('list', { name: 'Checked claims' }).getByText('the response has no createdAt')).toBeVisible();
   await page.getByRole('button', { name: 'Mark works C-0001' }).click();
   await page.getByRole('button', { name: 'Mark works C-0003' }).click();

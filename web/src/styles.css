@@ -212,6 +212,12 @@ details[open] > summary .chevron { transform: translateY(1px) rotate(-135deg); }
 .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--code-bg); color: var(--muted); }
 .status-tested, .status-confirmed, .test-passed { background: var(--ok-bg); color: var(--ok); }
 .status-failed, .status-regressed, .status-broken, .status-test_failed_at_authoring, .test-failed { background: var(--bad-bg); color: var(--bad); }
+.history { margin-top: 10px; }
+.history > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); padding: 2px 0; }
+.history > summary::-webkit-details-marker { display: none; }
+.history > summary:hover { color: var(--text); }
+.history > summary .chevron { margin-left: auto; }
+.history[open] > summary { margin-bottom: 6px; }
 .claim-history li { font-size: 13px; }
 .claim { transition: background-color .25s, border-color .25s; }
 .claim.leaving { animation: claim-verdict .35s ease-out; }
