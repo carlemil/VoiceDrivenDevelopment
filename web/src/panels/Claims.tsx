@@ -166,27 +166,33 @@ function layoutPos(el: HTMLElement) {
  * they were to where they are. A claim keeps its key when it moves from the open list to the history, so the
  * moved claim glides down and the cards below it slide up.
  */
+function flipPositions(el: HTMLElement) {
+  const base = layoutPos(el);
+  const out = new Map<string, { node: HTMLElement; x: number; y: number }>();
+  for (const node of el.querySelectorAll<HTMLElement>('[data-flip]')) {
+    const p = layoutPos(node);
+    out.set(node.dataset.flip!, { node, x: p.x - base.x, y: p.y - base.y });
+  }
+  return out;
+}
+
 function useFlip(root: RefObject<HTMLElement | null>) {
-  const last = useRef(new Map<string, { x: number; y: number }>());
+  // Measured while rendering, before React changes the DOM, so "before" is the layout on screen right now. Keeping
+  // the positions from the previous commit instead goes stale when only a card re-renders (opening the comment
+  // form of Fail or Skip): the cards below then jump by the form's height when the verdict arrives.
+  const before = useRef(new Map<string, { x: number; y: number }>());
+  if (root.current) before.current = flipPositions(root.current);
   useLayoutEffect(() => {
     const el = root.current;
-    if (!el) return;
-    const base = layoutPos(el);
-    const next = new Map<string, { x: number; y: number }>();
-    const animate = !reducedMotion();
-    for (const node of el.querySelectorAll<HTMLElement>('[data-flip]')) {
-      const key = node.dataset.flip!;
-      const p = layoutPos(node);
-      const pos = { x: p.x - base.x, y: p.y - base.y };
-      next.set(key, pos);
-      const old = last.current.get(key);
-      if (!animate || !old) continue;
+    if (!el || reducedMotion()) return;
+    for (const [key, pos] of flipPositions(el)) {
+      const old = before.current.get(key);
+      if (!old) continue;
       const dx = old.x - pos.x, dy = old.y - pos.y;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+      pos.node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
         { duration: MOVE_MS, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
-    last.current = next;
   });
 }
 
