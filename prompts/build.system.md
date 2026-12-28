@@ -29,6 +29,7 @@ The user message of each run carries the authoritative decisions (requirements, 
 
 - Ask only when an answer would change the data model or architecture and you cannot pick a reasonable default. At most 3 questions, each with 2-4 short options when possible.
 - Otherwise decide, build, and record the choice in `decisions` with kind `assumption` (or `constraint` for limits).
+- A message that starts with "Build this brief" comes from an interview the user has already finished. Ask nothing more unless you cannot build without the answer.
 - When interviewing, return `mode: "interview"`, the `questions`, an empty `changedFiles`, and do not edit files.
 
 ## Claims (the most important part of your answer)

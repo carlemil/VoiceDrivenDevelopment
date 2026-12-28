@@ -1,5 +1,5 @@
 import type { ApiLogFilter, ClaimId, ClaimStatus, Evidence, Verdict } from './claims.ts';
-import type { Mode, Question } from './builder.ts';
+import type { Brief, Mode, Question } from './builder.ts';
 
 export type Actor = 'user' | 'host' | 'builder';
 
@@ -37,6 +37,15 @@ export type EventBody =
   | { type: 'utterance'; channel: 'text' | 'voice'; text: string }
   | { type: 'question'; runId: string; questions: Question[] }
   | { type: 'answer'; questionId: string; question: string; text: string }
+  /** An interview about a topic, before anything is built. Only one is open at a time. */
+  | { type: 'interview_started'; channel: 'text' | 'voice'; topic: string }
+  | { type: 'interview_question'; runId: string; sessionId?: string; question: Question }
+  | { type: 'interview_answer'; questionId: string; question: string; text: string; delegated?: boolean }
+  /** The user has answered enough questions: the brief comes next. */
+  | { type: 'interview_enough' }
+  | { type: 'interview_brief'; runId: string; sessionId?: string; brief: Brief }
+  | { type: 'interview_feedback'; text: string }
+  | { type: 'interview_ended'; outcome: 'approved' | 'cancelled' }
   | { type: 'builder_run'; runId: string; mode: Mode; sessionId?: string;
       status: 'started' | 'ok' | 'timeout' | 'error' | 'recovered'; durationMs?: number; costUsd?: number; error?: string }
   | { type: 'guard_revert'; runId: string; paths: string[] }

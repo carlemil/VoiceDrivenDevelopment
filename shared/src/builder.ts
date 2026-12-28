@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ApiLogFilterSchema, ClaimIdSchema, EvidenceSchema } from './claims.ts';
 
-export const ModeSchema = z.enum(['build', 'test-author', 'test-repair', 'summarize']);
+export const ModeSchema = z.enum(['build', 'test-author', 'test-repair', 'summarize', 'interview']);
 export type Mode = z.infer<typeof ModeSchema>;
 
 export const QuestionSchema = z.object({
@@ -68,6 +68,25 @@ export const TestRepairOutputSchema = z.object({
   }).optional(),
 });
 export type TestRepairOutput = z.infer<typeof TestRepairOutputSchema>;
+
+/** What an interview ends in: the user approves it before anything is built. */
+export const BriefSchema = z.object({
+  title: z.string(),
+  purpose: z.string(),
+  users: z.string(),
+  features: z.array(z.string()).min(1).max(10),
+  leftOut: z.array(z.string()),
+  assumptions: z.array(z.string()),
+});
+export type Brief = z.infer<typeof BriefSchema>;
+
+/** One turn of the interviewer: the next question, or the brief. The host numbers the questions. */
+export const InterviewOutputSchema = z.object({
+  kind: z.enum(['question', 'brief']),
+  question: QuestionSchema.omit({ id: true }).optional(),
+  brief: BriefSchema.optional(),
+}).refine(o => (o.kind === 'question' ? o.question?.text.trim() : o.brief), 'the question or brief named by kind is missing');
+export type InterviewOutput = z.infer<typeof InterviewOutputSchema>;
 
 export const SummarizeOutputSchema = z.object({ summary: z.string() });
 export type SummarizeOutput = z.infer<typeof SummarizeOutputSchema>;

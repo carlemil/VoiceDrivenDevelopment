@@ -29,6 +29,7 @@ export class FakeRunner implements BuilderRunner {
       const structured = req.mode === 'build'
         ? { mode: 'built', summary: 'Nothing changed (the fake builder has no more scripted turns).', claims: [], changedFiles: [] }
         : req.mode === 'test-author' ? { tests: [], testidsAdded: [] }
+        : req.mode === 'interview' ? { kind: 'brief', brief: { title: 'Scripted brief', purpose: 'No more scripted turns.', users: 'You', features: ['Nothing'], leftOut: [], assumptions: [] } }
         : req.mode === 'summarize' ? { summary: '' }
         : { claimId: req.claimIds?.[0] ?? 'C-0001', locatorFile: '', changed: false, explanation: 'no scripted turn',
             cannotRepair: { reason: 'other', detail: 'fake builder has no scripted repair turn' } };

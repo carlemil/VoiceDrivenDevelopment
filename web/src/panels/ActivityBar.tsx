@@ -3,7 +3,7 @@ import { BUSY_PHASES, type Phase, type ProgressLine, type ProjectState } from '@
 
 /** The steps of one round, in order. Every phase maps onto exactly one of them (error: the step that failed). */
 const STEPS = [
-  { key: 'talk', label: 'You describe', phases: ['idle'] },
+  { key: 'talk', label: 'You describe', phases: ['idle', 'interviewer_thinking', 'interview'] },
   { key: 'build', label: 'Build', phases: ['building', 'interviewing', 'compiling', 'starting'] },
   { key: 'check', label: 'You check claims', phases: ['verifying'] },
   { key: 'tests', label: 'Write tests', phases: ['authoring_tests'] },
@@ -11,6 +11,7 @@ const STEPS = [
 ] as const satisfies readonly { key: string; label: string; phases: readonly Phase[] }[];
 
 const DOING: Partial<Record<Phase, string>> = {
+  interviewer_thinking: 'Interviewing you before building',
   building: 'Building the prototype',
   compiling: 'Type-checking the build',
   starting: 'Starting the prototype',
@@ -46,6 +47,9 @@ function yourTurn(s: ProjectState): string | undefined {
   switch (s.phase) {
     case 'verifying': return `Your turn: check ${toCheck} claim${toCheck === 1 ? '' : 's'} in the Claims panel — try them in the prototype, then mark each one.`;
     case 'interviewing': return `Your turn: answer ${s.pendingQuestions.length} question${s.pendingQuestions.length === 1 ? '' : 's'} below the transcript.`;
+    case 'interview': return s.interview?.waitingFor === 'approval'
+      ? 'Your turn: read the brief below the transcript, then build it or change it.'
+      : 'Your turn: answer the interview question below the transcript.';
     case 'awaiting_repair_review': return 'Your turn: review the proposed test repair at the top of the right column.';
     case 'error': return 'Something failed — read the error above and press Retry.';
     case 'idle': return 'Ready — describe what to build or change next.';

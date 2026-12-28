@@ -67,6 +67,8 @@ What happens next:
 
 Sometimes the builder needs a decision before it can build, usually about the data (*"Should todos have a done state?"*). It asks at most three questions at a time, in a box under the conversation. Pick an option or type your own answer, then press **Send answers**.
 
+**To be asked properly before anything is built,** write the topic in the message box and press **Interview me** instead of **Send**. You get one question at a time, up to twelve. Press **You decide** to leave a choice to the interviewer, or **That's enough** to skip the rest. It then shows a brief: describe what to change and press **Change the brief**, or press **Build this**. Until then nothing is built, and **Stop interview** drops it. A message you send during an interview is built after it.
+
 Your answers are recorded as requirements. You will find them under **Decisions**, and the builder is reminded of them on every later build. When a question is not worth your time, the builder decides itself and records the choice as an *assumption* instead (see section 8).
 
 ## 6. Verifying claims (the gate)

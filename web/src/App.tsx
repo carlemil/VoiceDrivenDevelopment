@@ -3,6 +3,7 @@ import { BUSY_PHASES as BUSY, type ApiLogFilter, type Claim, type Phase } from '
 import { post, useHost } from './api.ts';
 import { TextChannel } from './channels/TextChannel.tsx';
 import { Questions, Transcript } from './panels/Transcript.tsx';
+import { Interview } from './panels/Interview.tsx';
 import { PrototypeFrame, prototypeMenuItems, usePrototypeControls } from './panels/PrototypeFrame.tsx';
 import { Claims } from './panels/Claims.tsx';
 import { RepairReview, Tests } from './panels/Tests.tsx';
@@ -22,6 +23,8 @@ const DEFAULT_LAYOUT: PanelLayout = {
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: 'Ready',
+  interviewer_thinking: 'Preparing the interview',
+  interview: 'Waiting for you in the interview',
   building: 'Building',
   interviewing: 'Waiting for your answers',
   compiling: 'Type-checking',
@@ -125,14 +128,17 @@ export default function App() {
     conversation: { label: 'Conversation', grow: true, render: () => <Transcript state={s} /> },
     questions: {
       label: 'Builder questions',
-      render: () => s.pendingQuestions.length > 0 ? <Questions project={s.name} questions={s.pendingQuestions} /> : null,
+      // Builder questions belong to a build that has already started, so they go first.
+      render: () => s.pendingQuestions.length > 0 ? <Questions project={s.name} questions={s.pendingQuestions} />
+        : s.interview ? <Interview project={s.name} interview={s.interview} failed={s.phase === 'error'} /> : null,
     },
     composer: {
       label: 'Message box',
       render: () => (
         <TextChannel
           onSubmit={async (text, channel) => { await post(`/api/projects/${s.name}/utterance`, { text, channel }); }}
-          hint={s.phase === 'verifying' ? 'Your message will be built after every claim has a verdict.'
+          onInterview={s.interview ? undefined : async (text, channel) => { await post(`/api/projects/${s.name}/interview`, { topic: text, channel }); }}
+          hint={s.interview ? 'Answer the interview above. A message you send here is built after the interview.' : s.phase === 'verifying' ? 'Your message will be built after every claim has a verdict.'
             : BUSY.includes(s.phase) ? 'Your message will be built when the current step finishes.' : undefined}
         />
       ),

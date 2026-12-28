@@ -13,6 +13,7 @@ export const ALLOW = {
   'build': ['app/web/src/**', 'app/api/src/**', 'contracts/testids.json'],
   'test-author': ['tests/e2e/**', 'tests/api/**', 'tests/locators/**', 'contracts/testids.json'],
   'test-repair': ['tests/locators/**'],
+  'interview': [], // read-only
 };
 
 export const BUILD_DENY = ['app/api/src/host/**', 'app/api/src/server.ts'];

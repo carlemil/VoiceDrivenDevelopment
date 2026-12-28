@@ -3,17 +3,18 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   formatClaimId, PROTECTED_STATUSES,
-  type BuildOutput, type Claim, type ClaimId, type ClaimStatus, type LogEvent, type Mode, type TestResult, type VerdictKind,
+  type BuildOutput, type Claim, type ClaimId, type ClaimStatus, type Interview, type InterviewOutput, type LogEvent, type Mode, type TestResult, type VerdictKind,
 } from '@tdd/shared';
 import { config } from '../config.ts';
 import type { Project } from '../projects/manager.ts';
+import { briefText } from '../projects/brief.ts';
 import { exec } from '../util/proc.ts';
 import { ClaudeRunner } from '../builder/claudeRunner.ts';
 import { FakeRunner } from '../builder/fakeRunner.ts';
 import { enforceWritePolicy } from '../builder/guard.ts';
 import type { BuilderRunner, RunResult } from '../builder/types.ts';
 import {
-  buildPrompt, compileFixPrompt, interviewAnswersPrompt, INTERRUPTED_PROMPT, parseOutput, RECOVER_PROMPT,
+  buildPrompt, compileFixPrompt, interviewAnswersPrompt, interviewPrompt, INTERRUPTED_PROMPT, parseOutput, RECOVER_PROMPT,
   schemaFor, testAuthorPrompt, testRepairPrompt,
 } from '../builder/prompts.ts';
 import { ariaSnapshot, runPlaywright, specFiles, withTestInstance } from './tests.ts';
@@ -27,7 +28,11 @@ const TOOLS: Record<Mode, string> = {
   'test-author': 'Read,Edit,Write,Glob,Grep',
   'test-repair': 'Read,Edit,Glob,Grep',
   'summarize': '',
+  'interview': 'Read,Glob,Grep',
 };
+
+/** After this many answers the interviewer has to write the brief. */
+const MAX_INTERVIEW_QUESTIONS = 12;
 
 const PERSIST_STEP = 'Click "Restart API", then "Reload prototype"; it is still there.';
 
@@ -77,6 +82,104 @@ export class Orchestrator {
     const qa = all.filter(e => e.type === 'answer' && e.seq > lastQuestion)
       .map(e => (e.type === 'answer' ? { question: e.question, answer: e.text } : { question: '', answer: '' }));
     this.enqueue(() => this.build({ resume: iv, prompt: interviewAnswersPrompt(qa) }));
+  }
+
+  // ---------- interview before building ----------
+
+  private openInterview(waitingFor?: Interview['waitingFor']): Interview {
+    const iv = this.p.state().interview;
+    if (!iv) throw new HttpError(409, 'there is no interview in progress');
+    if (waitingFor && iv.waitingFor !== waitingFor) throw new HttpError(409, 'the interview has moved on');
+    return iv;
+  }
+
+  startInterview(topic: string, channel: 'text' | 'voice' = 'text') {
+    if (!topic.trim()) throw new HttpError(400, 'say what the interview is about');
+    if (this.p.state().interview) throw new HttpError(409, 'an interview is already in progress');
+    this.p.append({ type: 'interview_started', topic: topic.trim(), channel }, 'user');
+    if (this.p.phase === 'error') this.p.setPhase('idle');
+    this.kick();
+  }
+
+  answerInterview(questionId: string, text: string, delegate: boolean) {
+    const { question } = this.openInterview('answer');
+    if (!question || question.id !== questionId) throw new HttpError(409, 'the interview has moved on');
+    if (!delegate && !text.trim()) throw new HttpError(400, 'empty answer');
+    this.p.append({
+      type: 'interview_answer', questionId, question: question.text,
+      text: delegate ? 'You decide' : text.trim(), delegated: delegate || undefined,
+    }, 'user');
+    this.kick();
+  }
+
+  enoughQuestions() {
+    this.openInterview('answer');
+    this.p.append({ type: 'interview_enough' }, 'user');
+    this.kick();
+  }
+
+  reviseBrief(text: string) {
+    this.openInterview('approval');
+    if (!text.trim()) throw new HttpError(400, 'say what to change');
+    this.p.append({ type: 'interview_feedback', text: text.trim() }, 'user');
+    this.kick();
+  }
+
+  /** The approved brief becomes an ordinary request, so building it works like building any message. */
+  approveBrief() {
+    const { brief, answers } = this.openInterview('approval');
+    const ended = this.p.append({ type: 'interview_ended', outcome: 'approved' }, 'user');
+    for (const a of answers) if (!a.delegated) this.decision(`${a.question} → ${a.text}`, 'requirement', ended.seq);
+    // Changes to the brief come after the answers and say so, because they may overrule one.
+    const all = this.p.log.all();
+    const from = all.findLast(e => e.type === 'interview_started')?.seq ?? 0;
+    for (const e of all) if (e.type === 'interview_feedback' && e.seq > from) this.decision(`Changed in the brief (overrules earlier answers): ${e.text}`, 'requirement', e.seq);
+    for (const a of brief!.assumptions) this.decision(a, 'assumption', ended.seq);
+    this.utterance(`Build this brief:\n\n${briefText(brief!)}`);
+  }
+
+  cancelInterview() {
+    this.openInterview();
+    this.p.append({ type: 'interview_ended', outcome: 'cancelled' }, 'user');
+    if (this.p.phase === 'error' && this.p.state().failedPhase === 'interviewer_thinking') this.p.setPhase('idle');
+    this.kick();
+  }
+
+  /** One turn of the interviewer: the next question, or the brief. */
+  private async interviewTurn(iv: Interview) {
+    const p = this.p;
+    const started = p.log.all().findLast(e => e.type === 'interview_started')?.seq;
+    const briefNow = iv.enough || !!iv.brief || iv.answers.length >= MAX_INTERVIEW_QUESTIONS;
+    p.setPhase('interviewer_thinking');
+    const resume = this.interviewerLost ? undefined : iv.sessionId;
+    const project = resume ? undefined : { decisionsMd: p.decisionsMarkdown(), files: await p.git.lsFiles() };
+    const prompt = interviewPrompt({ interview: iv, project, briefNow });
+    let run;
+    try {
+      run = await this.runStructured('interview', prompt, resume ? { resume } : { newSession: randomUUID() });
+      if (briefNow && !iv.feedback && (run.output as InterviewOutput).kind === 'question') {
+        run = await this.runStructured('interview', prompt, { resume: run.res.sessionId });
+        if ((run.output as InterviewOutput).kind === 'question') throw new Error('The interviewer kept asking instead of writing the brief.');
+      }
+      this.interviewerLost = false;
+    } catch (err) {
+      // Retry starts a new conversation; the prompt holds the whole interview.
+      this.interviewerLost = true;
+      // Stopped meanwhile: nobody is waiting for this turn any more.
+      if (!this.sameInterview(started)) return;
+      throw err;
+    }
+    if (!this.sameInterview(started)) return;
+    const output = run.output as InterviewOutput;
+    const sessionId = run.res.sessionId;
+    if (output.kind === 'brief') p.append({ type: 'interview_brief', runId: run.runId, sessionId, brief: output.brief! }, 'builder');
+    else p.append({ type: 'interview_question', runId: run.runId, sessionId, question: { ...output.question!, id: run.runId } }, 'builder');
+  }
+
+  private interviewerLost = false;
+
+  private sameInterview(startedSeq?: number) {
+    return !!this.p.state().interview && this.p.log.all().findLast(e => e.type === 'interview_started')?.seq === startedSeq;
   }
 
   /** After a host restart the interview context is rebuilt from the log. */
@@ -187,6 +290,8 @@ export class Orchestrator {
       const s = this.p.state();
       if (s.pendingQuestions.length) return this.p.setPhase('interviewing');
       if (s.pendingRepair) return this.p.setPhase('awaiting_repair_review', s.pendingRepair.claimId);
+      if (s.interview?.waitingFor === 'interviewer') { await this.interviewTurn(s.interview); continue; }
+      if (s.interview) return this.p.setPhase('interview');
       const claims = Object.values(s.claims);
       const open = claims.filter(c => c.status === 'proposed');
       if (open.length) return this.p.setPhase('verifying', `${open.length} claim${open.length > 1 ? 's' : ''} to check`);
@@ -243,7 +348,7 @@ export class Orchestrator {
       resumeSessionId: opts.resume,
       newSessionId: opts.newSession,
       tools: opts.tools ?? TOOLS[mode],
-      timeoutMs: opts.timeoutMs ?? (mode === 'build' ? config.timeouts.buildMs : config.timeouts.testAuthorMs),
+      timeoutMs: opts.timeoutMs ?? (mode === 'build' ? config.timeouts.buildMs : mode === 'interview' ? config.timeouts.interviewMs : config.timeouts.testAuthorMs),
       claimIds: opts.claimIds,
       onProgress: (type, text) => this.p.progress(runId, type, text),
     });

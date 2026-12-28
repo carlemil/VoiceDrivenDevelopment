@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { InputChannel, SubmitUtterance } from './InputChannel.ts';
 import { useDictation, voiceChannel } from './VoiceChannel.ts';
 
@@ -14,7 +14,12 @@ function MicIcon() {
 }
 
 /** The message box: type, or press the microphone and speak. Either way the text is yours to edit before Send. */
-export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtterance; disabled?: boolean; hint?: string }) {
+export function TextChannel({ onSubmit, onInterview, disabled, hint }: {
+  onSubmit: SubmitUtterance;
+  /** Starts an interview about the text instead of building it; left out while one is in progress. */
+  onInterview?: SubmitUtterance;
+  disabled?: boolean; hint?: string;
+}) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -22,13 +27,12 @@ export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtte
   const spoken = useRef(false);
   const voice = useDictation(t => { setText(t); spoken.current = true; });
 
-  async function send(e?: FormEvent) {
-    e?.preventDefault();
+  async function send(submit: SubmitUtterance) {
     if (!text.trim() || busy) return;
     voice.cancel();
     setBusy(true);
     try {
-      await onSubmit(text, spoken.current ? voiceChannel.id : textChannel.id);
+      await submit(text, spoken.current ? voiceChannel.id : textChannel.id);
       setText('');
       spoken.current = false;
       setError('');
@@ -40,13 +44,13 @@ export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtte
   }
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send(onSubmit);
   };
 
   const toggleMic = () => (voice.listening ? voice.stop() : voice.start(text));
 
   return (
-    <form className="composer" onSubmit={send}>
+    <form className="composer" onSubmit={e => { e.preventDefault(); void send(onSubmit); }}>
       {hint && <p className="hint">{hint}</p>}
       <div className="entry">
       <textarea
@@ -73,6 +77,14 @@ export function TextChannel({ onSubmit, disabled, hint }: { onSubmit: SubmitUtte
           onClick={toggleMic}
         >
           <MicIcon />
+        </button>
+        <button
+          type="button"
+          disabled={disabled || busy || !text.trim() || !onInterview}
+          title={onInterview ? 'Asks you about this first, one question at a time, and builds only after you approve the brief.' : 'An interview is already in progress.'}
+          onClick={() => { if (onInterview) void send(onInterview); }}
+        >
+          Interview me
         </button>
         <button type="submit" className="primary" disabled={disabled || busy || !text.trim()}>Send</button>
       </div>

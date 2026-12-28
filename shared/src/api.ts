@@ -1,9 +1,9 @@
 import type { Claim } from './claims.ts';
-import type { Question } from './builder.ts';
+import type { Brief, Question } from './builder.ts';
 import type { DecisionKind, LogEvent, TestResult } from './events.ts';
 
 export type Phase =
-  | 'idle' | 'building' | 'interviewing' | 'compiling' | 'starting' | 'verifying'
+  | 'idle' | 'interviewer_thinking' | 'interview' | 'building' | 'interviewing' | 'compiling' | 'starting' | 'verifying'
   | 'authoring_tests' | 'running_tests' | 'repairing' | 'awaiting_repair_review' | 'error';
 
 export interface Decision {
@@ -23,6 +23,21 @@ export interface PendingRepair {
   explanation?: string;
 }
 
+/** The interview in progress. `waitingFor` says whose move it is. */
+export interface Interview {
+  topic: string;
+  waitingFor: 'interviewer' | 'answer' | 'approval';
+  answers: { question: string; text: string; delegated?: boolean }[];
+  /** The user asked for the brief instead of more questions. */
+  enough: boolean;
+  question?: Question;
+  brief?: Brief;
+  /** What the user wants changed in `brief`; set while the interviewer revises it. */
+  feedback?: string;
+  /** The interviewer's Claude conversation, to continue it. */
+  sessionId?: string;
+}
+
 export interface ProjectState {
   name: string;
   iteration: number;
@@ -34,6 +49,7 @@ export interface ProjectState {
   claims: Record<string, Claim>;
   decisions: Record<string, Decision>;
   pendingQuestions: Question[];
+  interview?: Interview;
   queuedUtterances: number;          // utterances received but not yet sent to the builder
   lastTestRun?: { ts: string; trigger: string; results: TestResult[]; error?: string };
   pendingRepair?: PendingRepair;
@@ -92,7 +108,7 @@ export interface HostStatus {
 }
 
 /** Phases in which the host is doing work (as opposed to waiting for the user or idle). */
-export const BUSY_PHASES: Phase[] = ['building', 'compiling', 'starting', 'authoring_tests', 'running_tests', 'repairing'];
+export const BUSY_PHASES: Phase[] = ['interviewer_thinking', 'building', 'compiling', 'starting', 'authoring_tests', 'running_tests', 'repairing'];
 
 export interface ProgressLine {
   ts: string;

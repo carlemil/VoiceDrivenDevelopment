@@ -154,3 +154,65 @@ test('talk, verify, test, refactor and repair a todo prototype', async ({ page }
   expect(gitLog).toMatch(/tests: C-0001 C-0003/);
   expect(execFileSync('git', ['show', '--stat', '--format=', 'HEAD~0'], { cwd: projectDir, encoding: 'utf8' })).not.toContain('app/');
 });
+
+// Runs in the project the test above leaves behind, so it needs no second npm install.
+test('interview about a topic, then build the approved brief', async ({ page }) => {
+  await page.goto('/#demo');
+  await expect(phase(page)).toContainText('Ready');
+  const interviewMe = page.getByRole('button', { name: 'Interview me' });
+  const interview = page.getByRole('region', { name: 'Interview' });
+  const eventsBefore = logEvents().length;
+  const since = () => logEvents().slice(eventsBefore).map(e => e.type);
+
+  await expect(interviewMe).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Message input' }).fill('A shopping list');
+  await interviewMe.click();
+
+  // one question at a time, and it survives a reload
+  await expect(interview.getByText('Who is the shopping list for?')).toBeVisible();
+  await expect(interview.getByRole('button', { name: 'That’s enough' })).toHaveCount(0);
+  await expect(interviewMe).toBeDisabled();
+  await page.reload();
+  await interview.getByRole('radio', { name: 'My household' }).check();
+  await interview.getByRole('button', { name: 'Answer' }).click();
+  await expect(interview.getByText('Should bought items disappear')).toBeVisible();
+  await interview.getByRole('button', { name: 'You decide' }).click();
+  await expect(interview.getByText('Do you want to group items by shop?')).toBeVisible();
+  await interview.getByRole('button', { name: 'That’s enough' }).click();
+
+  // the brief can be changed, and nothing is built before it is approved
+  const brief = interview.getByRole('article', { name: 'Brief' });
+  await expect(brief.getByRole('list', { name: 'Assumed' })).toContainText('Bought items stay crossed out');
+  await interview.getByRole('textbox', { name: 'What to change in the brief' }).fill('Let me sort it');
+  await expect(interview.getByRole('button', { name: 'Build this' })).toBeDisabled();
+  await interview.getByRole('button', { name: 'Change the brief' }).click();
+  await expect(brief.getByText('Sort the list by name')).toBeVisible();
+  // an ordinary message waits for the interview to end
+  await page.getByRole('textbox', { name: 'Message input' }).fill('Make the title green');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(since).toContain('utterance');
+  await page.waitForTimeout(1500);
+  expect(since()).not.toContain('build');
+  expect(since()).not.toContain('decision');
+
+  await interview.getByRole('button', { name: 'Build this' }).click();
+  await expect(interview).toHaveCount(0);
+  await expect.poll(since).toContain('build');
+  await expect(phase(page)).toContainText('Ready');
+  const decisionsMd = fs.readFileSync(path.join(projectDir, 'tdd', 'DECISIONS.md'), 'utf8');
+  expect(decisionsMd).toContain('Who is the shopping list for? → My household');
+  expect(decisionsMd).toContain('Let me sort it');
+  expect(decisionsMd).toContain('(assumption): Bought items stay crossed out');
+  expect(decisionsMd).not.toContain('You decide');
+  const buildRun = logEvents().findLast(e => e.type === 'build') as unknown as { runId: string };
+  expect(fs.readFileSync(path.join(projectDir, 'tdd', 'runs', `${buildRun.runId}.ndjson`), 'utf8')).toContain('Sort the list by name');
+
+  // stopping leaves nothing behind
+  await page.getByRole('textbox', { name: 'Message input' }).fill('Something else');
+  await interviewMe.click();
+  await expect(interview).toBeVisible();
+  await interview.getByRole('button', { name: 'Stop interview' }).click();
+  await expect(interview).toHaveCount(0);
+  await expect(phase(page)).toContainText('Ready');
+  expect(since().filter(t => t === 'build')).toHaveLength(1);
+});

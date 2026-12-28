@@ -19,6 +19,37 @@ export function registerPipelineRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  app.post<P & { Body: { topic?: string; channel?: 'text' | 'voice' } }>('/api/projects/:name/interview', async (req) => {
+    orch(req.params.name).startInterview(String(req.body?.topic ?? ''), req.body?.channel === 'voice' ? 'voice' : 'text');
+    return { ok: true };
+  });
+
+  app.post<P & { Body: { questionId?: string; text?: string; delegate?: boolean } }>('/api/projects/:name/interview/answer', async (req) => {
+    const { questionId, text, delegate } = req.body ?? {};
+    orch(req.params.name).answerInterview(String(questionId ?? ''), String(text ?? ''), delegate === true);
+    return { ok: true };
+  });
+
+  app.post<P>('/api/projects/:name/interview/enough', async (req) => {
+    orch(req.params.name).enoughQuestions();
+    return { ok: true };
+  });
+
+  app.post<P & { Body: { text?: string } }>('/api/projects/:name/interview/revise', async (req) => {
+    orch(req.params.name).reviseBrief(String(req.body?.text ?? ''));
+    return { ok: true };
+  });
+
+  app.post<P>('/api/projects/:name/interview/approve', async (req) => {
+    orch(req.params.name).approveBrief();
+    return { ok: true };
+  });
+
+  app.post<P>('/api/projects/:name/interview/cancel', async (req) => {
+    orch(req.params.name).cancelInterview();
+    return { ok: true };
+  });
+
   app.post<P & { Body: { claimId?: string; verdict?: VerdictKind; comment?: string } }>('/api/projects/:name/verify', async (req, reply) => {
     const { claimId, verdict, comment } = req.body ?? {};
     if (!claimId || !verdict || !VerdictKindSchema.options.includes(verdict)) {

@@ -1,0 +1,19 @@
+{
+  "kind": "brief",
+  "brief": {
+    "title": "Shopping list",
+    "purpose": "Keep one list of what to buy.",
+    "users": "Everyone in the household",
+    "features": [
+      "Add an item to the list",
+      "Mark an item as bought",
+      "Sort the list by name"
+    ],
+    "leftOut": [
+      "Prices"
+    ],
+    "assumptions": [
+      "Bought items stay crossed out"
+    ]
+  }
+}

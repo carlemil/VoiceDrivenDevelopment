@@ -1,0 +1,10 @@
+{
+  "kind": "question",
+  "question": {
+    "text": "Should bought items disappear or stay crossed out?",
+    "options": [
+      "Disappear",
+      "Stay crossed out"
+    ]
+  }
+}

@@ -53,6 +53,10 @@ Everything that isn't part of a round lives in the cogwheel menu at the top righ
 
 If a later build breaks a confirmed behaviour, the test catches it. If the builder meant to change it, it must say which claim the new one replaces, and the old test is removed only after you confirm the replacement.
 
+### Interview first
+
+For a new idea or a big feature, write the topic in the message box and press **Interview me** instead of **Send**. VDD asks one question at a time, each following from your last answer, and then writes a short brief. Answer **You decide** to leave a choice to it, or press **That's enough** to go straight to the brief. Nothing is built until you press **Build this**; your answers then become requirements, and what it assumed is listed under Decisions.
+
 ## What you get per project
 
 Each project lives in `.projects/<name>/` (lowercase letters, digits, dashes, underscores and dots), with its own git repository and one commit per step:

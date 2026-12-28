@@ -40,6 +40,46 @@ export function reduce(name: string, events: readonly LogEvent[]): ProjectState 
         answered.add(e.questionId);
         say(e, 'you', `${e.question}\n→ ${e.text}`);
         break;
+      case 'interview_started':
+        s.interview = { topic: e.topic, waitingFor: 'interviewer', answers: [], enough: false };
+        say(e, 'you', `Interview me about: ${e.topic}`);
+        if (e.channel === 'voice') s.transcript[s.transcript.length - 1].via = 'voice';
+        break;
+      case 'interview_question':
+        if (s.interview) {
+          Object.assign(s.interview, { waitingFor: 'answer', question: e.question, sessionId: e.sessionId });
+          say(e, 'builder', e.question.text);
+        }
+        break;
+      case 'interview_answer':
+        if (s.interview) {
+          s.interview.answers.push({ question: e.question, text: e.text, delegated: e.delegated });
+          Object.assign(s.interview, { waitingFor: 'interviewer', question: undefined });
+          say(e, 'you', e.text);
+        }
+        break;
+      case 'interview_enough':
+        if (s.interview) {
+          Object.assign(s.interview, { waitingFor: 'interviewer', question: undefined, enough: true });
+          say(e, 'you', "That's enough questions.");
+        }
+        break;
+      case 'interview_brief':
+        if (s.interview) {
+          Object.assign(s.interview, { waitingFor: 'approval', question: undefined, brief: e.brief, feedback: undefined, sessionId: e.sessionId });
+          say(e, 'builder', `The brief is ready: ${e.brief.title}`);
+        }
+        break;
+      case 'interview_feedback':
+        if (s.interview) {
+          Object.assign(s.interview, { waitingFor: 'interviewer', feedback: e.text });
+          say(e, 'you', `Change the brief: ${e.text}`);
+        }
+        break;
+      case 'interview_ended':
+        s.interview = undefined;
+        if (e.outcome === 'cancelled') say(e, 'host', 'Interview stopped. Nothing was built from it.');
+        break;
       case 'builder_run':
         if (e.status === 'error' || e.status === 'timeout') {
           say(e, 'host', `Builder ${e.mode} run ${e.status}${e.error ? `: ${e.error}` : ''}`);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
-  BuildOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
-  describeApiCheck, expectedStatus, type ApiLogEntry, type Claim, type Mode,
+  BuildOutputSchema, InterviewOutputSchema, SummarizeOutputSchema, TestAuthorOutputSchema, TestRepairOutputSchema,
+  describeApiCheck, expectedStatus, type ApiLogEntry, type Claim, type Interview, type Mode,
 } from '@tdd/shared';
 
 /** JSON schemas for --json-schema, generated from the zod schemas so the two can never drift. */
@@ -10,6 +10,7 @@ const zodByMode = {
   'test-author': TestAuthorOutputSchema,
   'test-repair': TestRepairOutputSchema,
   'summarize': SummarizeOutputSchema,
+  'interview': InterviewOutputSchema,
 } as const;
 
 export function schemaFor(mode: Mode): object {
@@ -60,6 +61,26 @@ export function interviewAnswersPrompt(answers: { question: string; answer: stri
     ...answers.map(a => `- ${a.question}\n  → ${a.answer}`),
     '',
     'Now build, then return the structured answer with mode "built".',
+  ].join('\n');
+}
+
+/** Holds the whole interview so far; pass `project` in a new conversation, so it also knows what exists. */
+export function interviewPrompt(i: { interview: Interview; project?: { decisionsMd: string; files: string[] }; briefNow: boolean }): string {
+  const { topic, answers, brief, feedback } = i.interview;
+  const task = feedback
+    ? `The user wants this changed in the brief: "${feedback}"\n\nReturn the revised brief.`
+    : i.briefNow
+      ? 'Stop asking. Return the brief now, with what you had to assume under `assumptions`.'
+      : 'Return the next question, or the brief if you know enough.';
+  return [
+    block('Topic', topic),
+    block('Interview so far', answers.map(a => `- ${a.question}\n  → ${a.text}`).join('\n')),
+    ...(brief ? [block('Current brief', '```json\n' + JSON.stringify(brief, null, 2) + '\n```')] : []),
+    ...(i.project ? [
+      block('What the project already has', i.project.decisionsMd.replace(/^# .*\n/, '')),
+      block('Files in the project (git ls-files)', i.project.files.map(f => `- ${f}`).join('\n')),
+    ] : []),
+    block('Task', task),
   ].join('\n');
 }
 

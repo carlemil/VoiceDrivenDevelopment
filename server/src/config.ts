@@ -52,6 +52,7 @@ export const config = {
   timeouts: {
     buildMs: num(process.env.TDD_BUILD_TIMEOUT_MS, 15 * 60_000),
     testAuthorMs: num(process.env.TDD_TEST_AUTHOR_TIMEOUT_MS, 10 * 60_000),
+    interviewMs: num(process.env.TDD_INTERVIEW_TIMEOUT_MS, 4 * 60_000),
     idleMs: num(process.env.TDD_IDLE_TIMEOUT_MS, 120_000),
     testRunMs: num(process.env.TDD_TEST_RUN_TIMEOUT_MS, 8 * 60_000),
     serverStartMs: 60_000,

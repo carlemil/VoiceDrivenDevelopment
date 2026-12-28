@@ -1,0 +1,10 @@
+{
+  "kind": "question",
+  "question": {
+    "text": "Who is the shopping list for?",
+    "options": [
+      "Just me",
+      "My household"
+    ]
+  }
+}
